@@ -451,10 +451,13 @@ class CustomerApiService {
     return [];
   }
 
-  Future<bool> deleteOrder(String orderId) async {
+  Future<bool> deleteOrder(String orderId, {String? phone}) async {
     await initToken();
     try {
-      final uri = Uri.parse('$baseUrl/public/customer-orders/$orderId');
+      final cleaned = phone?.replaceAll(RegExp(r'\s+'), '') ?? '';
+      final uri = Uri.parse('$baseUrl/public/customer-orders/$orderId').replace(
+        queryParameters: cleaned.isNotEmpty ? {'phone': cleaned} : null,
+      );
       final res = await http.delete(uri, headers: _headers()).timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
         final body = regaJsonDecode(res.body) as Map<String, dynamic>;
@@ -525,6 +528,40 @@ class CustomerApiService {
             Uri.parse('$baseUrl/auth/profile'),
             headers: _headers(),
             body: jsonEncode({'fcm_token': token.trim()}),
+          )
+          .timeout(const Duration(seconds: 8));
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<String?> getWebPushVapidKey() async {
+    try {
+      final res = await http
+          .get(
+            Uri.parse('$baseUrl/web-push/vapid-public-key'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        final key = body['data']?['public_key']?.toString() ?? '';
+        return key.isEmpty ? null : key;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<bool> subscribeWebPush(Map<String, dynamic> subscription) async {
+    await initToken();
+    if (!hasToken) return false;
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/web-push/subscribe'),
+            headers: _headers(),
+            body: jsonEncode({...subscription, 'app': 'customer'}),
           )
           .timeout(const Duration(seconds: 8));
       return res.statusCode >= 200 && res.statusCode < 300;

@@ -29,6 +29,7 @@ UPLOAD_PATHS = [
     "rega_backend/database/migrations",
     "rega_backend/routes/api.php",
     "docker/Caddyfile",
+    "docker/nginx/nginx.conf",
 ]
 
 PHP_COPIES = [
@@ -50,14 +51,18 @@ PHP_COPIES = [
     "app/Http/Controllers/Api/Admin/FinanceAndSupportController.php",
     "app/Http/Controllers/Api/Admin/AdminInboxController.php",
     "app/Http/Controllers/Api/AuthController.php",
+    "app/Http/Controllers/Api/WebPushController.php",
     "app/Models/User.php",
+    "app/Models/WebPushSubscription.php",
     "app/Models/Order.php",
     "app/Models/ServiceCity.php",
     "app/Models/Neighborhood.php",
     "app/Models/Store.php",
     "app/Models/AppNotification.php",
     "app/Services/FcmPushService.php",
+    "app/Services/WebPushService.php",
     "app/Services/DriverDispatchService.php",
+    "database/migrations/2026_11_29_100000_create_web_push_subscriptions_table.php",
     "config/services.php",
     "config/cors.php",
     "config/sanctum.php",

@@ -209,7 +209,7 @@ class _OrderIntakeScreenState extends State<OrderIntakeScreen> {
     final style0 = style ?? const TextStyle(fontWeight: FontWeight.w900, fontSize: 13);
     if (!_labelLooksLikePhone(label)) {
       return Text(
-        tx('$label$codePart$suffix'),
+        '${tx(label)}$codePart${tx(suffix)}',
         maxLines: maxLines,
         overflow: TextOverflow.ellipsis,
         style: style0,
@@ -231,7 +231,7 @@ class _OrderIntakeScreenState extends State<OrderIntakeScreen> {
             ),
           ),
           if (codePart.isNotEmpty) TextSpan(text: codePart),
-          if (suffix.isNotEmpty) TextSpan(text: suffix),
+          if (suffix.isNotEmpty) TextSpan(text: tx(suffix)),
         ],
       ),
       maxLines: maxLines,

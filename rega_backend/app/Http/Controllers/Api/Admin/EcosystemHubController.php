@@ -18,6 +18,7 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\OrderSettlementService;
+use App\Support\SecurePassword;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -235,7 +236,7 @@ class EcosystemHubController extends Controller
                 ['phone' => $cleanPhone],
                 [
                     'name' => $validated['customer_name'] ?? 'کڕیاری نوێ',
-                    'password' => 'password123',
+                    'password' => SecurePassword::generate(),
                     'role' => 'customer',
                     'language' => 'ku',
                     'is_active' => true,

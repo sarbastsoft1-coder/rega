@@ -125,9 +125,17 @@ class AdminInboxController extends Controller
                 id: 'pending_orders',
                 type: 'pending_orders',
                 titleKu: 'داواکاری لە چاوەڕوانیدایە',
+                titleAr: 'طلبات بانتظار المراجعة',
+                titleEn: 'Pending Orders',
                 bodyKu: $count === 1
                     ? '1 داواکاری نوێ چاوەڕوانی وەڵامە'
                     : "{$count} داواکاری نوێ چاوەڕوانی وەڵامن",
+                bodyAr: $count === 1
+                    ? 'طلب واحد جديد بانتظار الرد'
+                    : "{$count} طلبات جديدة بانتظار الرد",
+                bodyEn: $count === 1
+                    ? '1 new order awaiting response'
+                    : "{$count} new orders awaiting response",
                 count: $count,
                 fingerprint: $this->fingerprint($ids, $latest?->updated_at),
                 createdAt: $latest?->created_at,
@@ -152,9 +160,17 @@ class AdminInboxController extends Controller
                 id: 'pending_stores',
                 type: 'pending_stores',
                 titleKu: 'فرۆشیاری نوێ لە چاوەڕوانیدایە',
+                titleAr: 'متاجر جديدة بانتظار الموافقة',
+                titleEn: 'New Vendors Pending',
                 bodyKu: $count === 1
                     ? '1 فرۆشگا چاوەڕوانی پەسەندکردنی کارگێڕییە'
                     : "{$count} فرۆشگا چاوەڕوانی پەسەندکردنی کارگێڕین",
+                bodyAr: $count === 1
+                    ? 'متجر واحد بانتظار موافقة الإدارة'
+                    : "{$count} متاجر بانتظار موافقة الإدارة",
+                bodyEn: $count === 1
+                    ? '1 store awaiting admin approval'
+                    : "{$count} stores awaiting admin approval",
                 count: $count,
                 fingerprint: $this->fingerprint($ids, $latest?->updated_at),
                 createdAt: $latest?->created_at,
@@ -180,9 +196,17 @@ class AdminInboxController extends Controller
                 id: 'pending_drivers',
                 type: 'pending_drivers',
                 titleKu: 'ماتۆڕسوار لە چاوەڕوانیدایە',
+                titleAr: 'سائقون بانتظار المراجعة',
+                titleEn: 'Couriers Pending Verification',
                 bodyKu: $count === 1
                     ? '1 ماتۆڕسوار چاوەڕوانی پەسەندکردنی بەڵگەنامەن'
                     : "{$count} ماتۆڕسوار چاوەڕوانی پەسەندکردنی بەڵگەنامەن",
+                bodyAr: $count === 1
+                    ? 'سائق واحد بانتظار توثيق المستندات'
+                    : "{$count} سائقين بانتظار توثيق المستندات",
+                bodyEn: $count === 1
+                    ? '1 courier awaiting document verification'
+                    : "{$count} couriers awaiting document verification",
                 count: $count,
                 fingerprint: $this->fingerprint($ids, $latest?->updated_at),
                 createdAt: $latest?->created_at,
@@ -208,9 +232,17 @@ class AdminInboxController extends Controller
                 id: 'direct_requests',
                 type: 'direct_requests',
                 titleKu: 'داواکاری ڕاستەوخۆ',
+                titleAr: 'طلبات مباشرة',
+                titleEn: 'Direct Requests',
                 bodyKu: $count === 1
                     ? '1 داواکاری ڕاستەوخۆ چاوەڕوانی قبوڵکردنە'
                     : "{$count} داواکاری ڕاستەوخۆ چاوەڕوانی قبوڵکردنن",
+                bodyAr: $count === 1
+                    ? 'طلب مباشر واحد بانتظار القبول'
+                    : "{$count} طلبات مباشرة بانتظار القبول",
+                bodyEn: $count === 1
+                    ? '1 direct request awaiting acceptance'
+                    : "{$count} direct requests awaiting acceptance",
                 count: $count,
                 fingerprint: $this->fingerprint($ids, $latest?->updated_at),
                 createdAt: $latest?->updated_at ?? $latest?->created_at,
@@ -238,9 +270,17 @@ class AdminInboxController extends Controller
                 id: 'open_tickets',
                 type: 'open_tickets',
                 titleKu: 'تیکێتی پشتگیری کراوە',
+                titleAr: 'تذاكر دعم مفتوحة',
+                titleEn: 'Open Support Tickets',
                 bodyKu: $count === 1
                     ? '1 تیکێت چاوەڕوانی وەڵامی کارگێڕییە'
                     : "{$count} تیکێت چاوەڕوانی وەڵامی کارگێڕین",
+                bodyAr: $count === 1
+                    ? 'تذكرة واحدة بانتظار رد الإدارة'
+                    : "{$count} تذاكر بانتظار رد الإدارة",
+                bodyEn: $count === 1
+                    ? '1 ticket awaiting admin reply'
+                    : "{$count} tickets awaiting admin reply",
                 count: $count,
                 fingerprint: $this->fingerprint($ids, $latest?->updated_at),
                 createdAt: $latest?->updated_at ?? $latest?->created_at,
@@ -263,7 +303,11 @@ class AdminInboxController extends Controller
         string $id,
         string $type,
         string $titleKu,
+        string $titleAr,
+        string $titleEn,
         string $bodyKu,
+        string $bodyAr,
+        string $bodyEn,
         int $count,
         string $fingerprint,
         mixed $createdAt,
@@ -284,7 +328,11 @@ class AdminInboxController extends Controller
             'id' => $id,
             'type' => $type,
             'title_ku' => $titleKu,
+            'title_ar' => $titleAr,
+            'title_en' => $titleEn,
             'body_ku' => $bodyKu,
+            'body_ar' => $bodyAr,
+            'body_en' => $bodyEn,
             'count' => $count,
             'fingerprint' => $fingerprint,
             'is_read' => $isRead,
@@ -338,7 +386,10 @@ class AdminInboxController extends Controller
 
     private function relativeKu(Carbon $at): string
     {
-        $diff = $at->diffInSeconds(now());
+        $diff = max(0, (int) $at->diffInSeconds(now(), false));
+        if ($diff === 0) {
+            $diff = (int) abs($at->diffInSeconds(now()));
+        }
 
         if ($diff < 60) {
             return 'ئێستا';
@@ -346,15 +397,15 @@ class AdminInboxController extends Controller
         if ($diff < 3600) {
             $m = max(1, (int) floor($diff / 60));
 
-            return "{$m} خولەک پێش ئێستا";
+            return "{$m} خولەک لەمەوبەر";
         }
         if ($diff < 86400) {
             $h = max(1, (int) floor($diff / 3600));
 
-            return "{$h} کاتژمێر پێش ئێستا";
+            return "{$h} کاتژمێر لەمەوبەر";
         }
         $d = max(1, (int) floor($diff / 86400));
 
-        return "{$d} ڕۆژ پێش ئێستا";
+        return "{$d} ڕۆژ لەمەوبەر";
     }
 }

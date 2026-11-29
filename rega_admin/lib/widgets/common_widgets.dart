@@ -109,6 +109,134 @@ class ResponsiveDetailRow extends StatelessWidget {
   }
 }
 
+/// Number of KPI columns: 4 on desktop, otherwise a 2-column grid (also on phones).
+int adminKpiCols(double width) => width >= AdminBreakpoints.kpiFourCol ? 4 : 2;
+
+/// Gap between KPI grid cells.
+double adminKpiGap(double width) => width < AdminBreakpoints.phone ? 8.0 : 16.0;
+
+/// Compact KPI tile used in the admin KPI grids. Shrinks automatically when the
+/// cell is narrow (2-column phone grid).
+class AdminKpiTile extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
+  final Color? valueColor;
+  final String? trend;
+  final VoidCallback? onTap;
+
+  const AdminKpiTile({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
+    this.valueColor,
+    this.trend,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaces = AdminSurfaces.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = !constraints.maxWidth.isFinite || constraints.maxWidth < 240;
+        final iconSize = compact ? 30.0 : 44.0;
+        return Material(
+          color: surfaces.card,
+          borderRadius: BorderRadius.circular(compact ? 12 : 16),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(compact ? 12 : 16),
+            child: Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 10 : 16,
+                vertical: compact ? 9 : 16,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(compact ? 12 : 16),
+                border: Border.all(color: surfaces.hairline),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          tx(title),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: compact ? 10.5 : 12.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.15,
+                            color: surfaces.textSecondary,
+                          ),
+                        ),
+                        SizedBox(height: compact ? 2 : 6),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              tx(value),
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: compact ? 17 : 24,
+                                fontWeight: FontWeight.w900,
+                                color: valueColor ?? surfaces.textPrimary,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (trend != null && trend!.isNotEmpty) ...[
+                          SizedBox(height: compact ? 1 : 4),
+                          Text(
+                            tx(trend!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: compact ? 9.5 : 11,
+                              fontWeight: FontWeight.w700,
+                              color: RC.fg(const Color(0xFF16A34A)),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: compact ? 6 : 10),
+                  Container(
+                    width: iconSize,
+                    height: iconSize,
+                    decoration: BoxDecoration(
+                      color: iconBg,
+                      borderRadius: BorderRadius.circular(compact ? 9 : 12),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: iconColor,
+                      size: icon == Icons.circle ? (compact ? 11 : 16) : (compact ? 16 : 22),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class StatKpiCard extends StatelessWidget {
   final String title;
   final String value;
@@ -165,6 +293,77 @@ class StatKpiCard extends StatelessWidget {
                   ),
                 ),
               );
+
+        // Small grid cell (2-column phone grid): stacked compact tile.
+        if (constraints.maxWidth < 230) {
+          return Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            tx(title),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: surfaces.textSecondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: accentColor.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(icon, color: accentColor, size: 15),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        tx(value),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: surfaces.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        tx(subtitle!),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: accentColor,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
 
         // Phone / short cell: compact horizontal row so cards never overflow vertically.
         if (narrow) {

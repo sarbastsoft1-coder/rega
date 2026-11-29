@@ -110,7 +110,7 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', 'max:30', 'unique:users,phone'],
             'email' => ['nullable', 'email', 'max:150', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', 'min:8'],
             'language' => ['nullable', 'string', 'in:ku,ar,en'],
             'neighborhood_id' => ['nullable', 'exists:neighborhoods,id'],
             'address' => ['nullable', 'string', 'max:255'],
@@ -201,7 +201,7 @@ class AuthController extends Controller
 
         $validated = $request->validate([
             'current_password' => ['required', 'string'],
-            'new_password' => ['required', 'string', 'min:6'],
+            'new_password' => ['required', 'string', 'min:8'],
         ]);
 
         if (! Hash::check($validated['current_password'], $user->password)) {
@@ -255,7 +255,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:30'],
             'otp' => ['required', 'string', 'max:12'],
-            'new_password' => ['required', 'string', 'min:6'],
+            'new_password' => ['required', 'string', 'min:8'],
         ]);
 
         $result = $reset->resetWithOtp(

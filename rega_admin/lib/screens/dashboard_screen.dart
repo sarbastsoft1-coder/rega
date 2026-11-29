@@ -12,6 +12,7 @@ import '../widgets/admin_top_header.dart';
 
 import '../rega_i18n.dart';
 import '../rega_colors.dart';
+import '../widgets/common_widgets.dart';
 /// Representation of a dashboard recent order
 class RecentOrderEntry {
   final String orderCode;
@@ -76,13 +77,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<RecentOrderEntry> _recentOrders = [];
 
   static String _toDigits(dynamic input) {
+    final s = input.toString();
+    if (RegaI18n.lang == 'en') return RegaI18n.toWesternDigits(s);
     const en = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
     const ku = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    String s = input.toString();
+    var out = s;
     for (int i = 0; i < 10; i++) {
-      s = s.replaceAll(en[i], ku[i]);
+      out = out.replaceAll(en[i], ku[i]);
     }
-    return s;
+    return out;
   }
 
   @override
@@ -384,10 +387,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final gap = width < AdminBreakpoints.phone ? 10.0 : 16.0;
-        final int cols = width >= AdminBreakpoints.kpiFourCol
-            ? 4
-            : (width >= AdminBreakpoints.kpiTwoCol ? 2 : 1);
+        final gap = adminKpiGap(width);
+        final int cols = adminKpiCols(width);
         final double cardWidth = AdminBreakpoints.cardWidth(width, cols, gap);
         return Wrap(
           spacing: gap,
@@ -460,91 +461,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required Color iconColor,
     VoidCallback? onTap,
   }) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    return InkWell(
+    return AdminKpiTile(
+      title: title,
+      value: value,
+      icon: icon,
+      iconBg: iconBg,
+      iconColor: iconColor,
+      trend: trend,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: isDark ? RC.bg(Color(0xFF1F2937)) : RC.bg(Color(0xFFF1F5F9))),
-          boxShadow: [
-            BoxShadow(
-              color: isDark ? RC.bg(Colors.black26) : RC.bg(Color(0x06000000)),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  tx(title),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? RC.bg(Color(0xFF94A3B8)) : RC.bg(Color(0xFF4B5563)),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: iconColor, size: 20),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              tx(value),
-              style: TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-                color: theme.colorScheme.onSurface,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tx(trend),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: RC.fg(Color(0xFF16A34A)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-}
+    );
+  }
+
+
 
   // ============================================================================
   // 3. MIDDLE CARDS: Chart Card (Left) & Live Map Card (Right)

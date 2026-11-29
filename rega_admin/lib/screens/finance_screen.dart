@@ -10,6 +10,7 @@ import '../core/theme/app_theme.dart';
 
 import '../rega_i18n.dart';
 import '../rega_colors.dart';
+import '../widgets/common_widgets.dart';
 class FinanceScreen extends StatefulWidget {
   final ApiClient api;
   final String lang;
@@ -44,13 +45,15 @@ class _FinanceScreenState extends State<FinanceScreen> {
   int _topStoresMax = 1;
 
   static String _toDigits(dynamic input) {
+    final s = input.toString();
+    if (RegaI18n.lang == 'en') return RegaI18n.toWesternDigits(s);
     const en = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
     const ku = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    String s = input.toString();
+    var out = s;
     for (int i = 0; i < 10; i++) {
-      s = s.replaceAll(en[i], ku[i]);
+      out = out.replaceAll(en[i], ku[i]);
     }
-    return s;
+    return out;
   }
 
   @override
@@ -431,13 +434,12 @@ class _FinanceScreenState extends State<FinanceScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final cols = width >= AdminBreakpoints.kpiFourCol
-            ? 4
-            : (width >= AdminBreakpoints.kpiTwoCol ? 2 : 1);
-        final cardWidth = AdminBreakpoints.cardWidth(width, cols, 16);
+        final gap = adminKpiGap(width);
+        final cols = adminKpiCols(width);
+        final cardWidth = AdminBreakpoints.cardWidth(width, cols, gap);
         return Wrap(
-          spacing: 16,
-          runSpacing: 16,
+          spacing: gap,
+          runSpacing: gap,
           children: [
             // Card 1: کۆی داواکارییەکان (Live from DB)
             SizedBox(
@@ -496,71 +498,16 @@ class _FinanceScreenState extends State<FinanceScreen> {
     required Color iconBg,
     required Color iconColor,
   }) {
-    return Container(
-      padding: EdgeInsets.all(AdminBreakpoints.cardPadding(context)),
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          // Value & Title on the right in RTL
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  tx(title),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: AdminSurfaces.of(context).textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    tx(value),
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: AdminSurfaces.of(context).textPrimary,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          // Icon Box on the left in RTL
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: iconColor, size: 22),
-          ),
-        ],
-      ),
+    return AdminKpiTile(
+      title: title,
+      value: value,
+      icon: icon,
+      iconBg: iconBg,
+      iconColor: iconColor,
     );
   }
+
+
 
   // ============================================================================
   // 3. MIDDLE SECTION: 3 CHARTS ROW (Horizontal Bars, Donut, Dual Axis Line)

@@ -2,7 +2,12 @@ import re
 import sys
 import os
 
+root = os.path.dirname(os.path.abspath(__file__))
 paths = [
+    os.path.join(root, "rega", "build", "web"),
+    os.path.join(root, "rega_froshyar", "build", "web"),
+    os.path.join(root, "rega_admin", "build", "web"),
+    os.path.join(root, "rega_delivery", "build", "web"),
     "/var/www/rega/rega/build/web",
     "/var/www/rega/rega_froshyar/build/web",
     "/var/www/rega/rega_admin/build/web",
@@ -21,6 +26,8 @@ self.addEventListener("activate", (e) => {
 """
 
 for base in paths:
+    if not os.path.isdir(base):
+        continue
     fb = os.path.join(base, "flutter_bootstrap.js")
     if os.path.exists(fb):
         with open(fb, "r", encoding="utf-8") as f:

@@ -18,7 +18,7 @@ php artisan serve --host=127.0.0.1 --port=8001
 ```
 Or double-click `start_backend.bat`.
 
-## Seeded Demo Accounts (Password for all: `password123`)
+## Seeded Demo Accounts (LOCAL/DEMO ONLY — Password: `password123` — change before public deploy)
 | Role | Name | Phone | Email |
 |---|---|---|---|
 | Super Admin | سەربەست کەریم | `07700000001` | `admin@rega.iq` |

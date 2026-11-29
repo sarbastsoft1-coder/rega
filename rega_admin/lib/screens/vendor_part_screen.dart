@@ -722,16 +722,16 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
           builder: (context, constraints) {
             final w = constraints.maxWidth;
             final isPhone = w < 560;
-            final cols = w < 560 ? 1 : (w < 1020 ? 2 : 3);
+            final cols = w < 1020 ? 2 : 3;
             return GridView.builder(
               itemCount: kpiCards.length,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: cols,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                mainAxisExtent: isPhone ? 98 : 162,
+                mainAxisSpacing: isPhone ? 8 : 12,
+                crossAxisSpacing: isPhone ? 8 : 12,
+                mainAxisExtent: isPhone ? 80 : 162,
               ),
               itemBuilder: (_, idx) => kpiCards[idx],
             );

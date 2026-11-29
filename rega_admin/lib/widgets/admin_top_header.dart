@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../core/localization/app_strings.dart';
+import '../core/services/web_push_bridge.dart';
 import '../core/theme/admin_breakpoints.dart';
 import '../core/theme/app_theme.dart';
 import '../screens/customer_part_screen.dart';
@@ -979,13 +982,173 @@ class AdminNotificationsBell extends StatefulWidget {
 }
 
 class _AdminNotificationsBellState extends State<AdminNotificationsBell> {
+  bool _pushSubscribed = false;
+  bool _pushBusy = false;
+  String _pushPermission = 'default';
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<AdminInboxNotifier>().load(silent: true);
+      _initWebPush();
     });
+  }
+
+  @override
+  void dispose() {
+    if (kIsWeb) {
+      WebPushBridge.setMessageListener(null);
+    }
+    super.dispose();
+  }
+
+  Future<void> _initWebPush() async {
+    if (!kIsWeb) return;
+    _pushPermission = WebPushBridge.permission;
+    WebPushBridge.setMessageListener((msg) {
+      if (!mounted) return;
+      final type = msg['type']?.toString();
+      if (type == 'REGA_PUSH_RECEIVED') {
+        unawaited(context.read<AdminInboxNotifier>().load(silent: true));
+      } else if (type == 'REGA_PUSH_CLICKED') {
+        unawaited(context.read<AdminInboxNotifier>().load(silent: true));
+        final url = msg['url']?.toString();
+        if (url != null && url.isNotEmpty && url != '/') {
+          final tab = AdminNavNotifier.indexForPath(url);
+          context.read<AdminNavNotifier>().setTabIndex(tab);
+          context.go(url);
+        }
+      }
+    });
+
+    if (!WebPushBridge.isSupported) return;
+    final api = context.read<AdminAppNotifier>().api;
+    if (!api.isAuthenticated) return;
+
+    try {
+      final existing = await WebPushBridge.getExistingSubscription();
+      if (existing != null) {
+        await api.subscribeWebPush(existing, app: 'admin');
+        if (mounted) setState(() => _pushSubscribed = true);
+        return;
+      }
+      if (_pushPermission == 'granted') {
+        final vapid = await api.getWebPushVapidKey();
+        if (vapid != null && vapid.isNotEmpty) {
+          final res = await WebPushBridge.subscribe(vapid, promptUser: false);
+          if (res.ok && res.subscription != null) {
+            await api.subscribeWebPush(res.subscription!, app: 'admin');
+            if (mounted) setState(() => _pushSubscribed = true);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _enableWebPush(
+    BuildContext modalCtx,
+    void Function(void Function()) setModalState,
+    String lang,
+  ) async {
+    if (!kIsWeb || _pushBusy) return;
+    setModalState(() => _pushBusy = true);
+    if (mounted) setState(() => _pushBusy = true);
+    try {
+      final api = context.read<AdminAppNotifier>().api;
+      final vapid = await api.getWebPushVapidKey();
+      if (vapid == null || vapid.isEmpty) {
+        throw Exception('VAPID key unavailable');
+      }
+      final res = await WebPushBridge.subscribe(vapid, promptUser: true);
+      final perm = WebPushBridge.permission;
+      if (mounted) setState(() => _pushPermission = perm);
+      setModalState(() => _pushPermission = perm);
+      if (res.ok && res.subscription != null) {
+        await api.subscribeWebPush(res.subscription!, app: 'admin');
+        if (mounted) setState(() => _pushSubscribed = true);
+        setModalState(() => _pushSubscribed = true);
+        if (modalCtx.mounted) {
+          ScaffoldMessenger.of(modalCtx).showSnackBar(
+            SnackBar(
+              content: Text(AppStrings.tr('push_enabled_label', lang)),
+              backgroundColor: const Color(0xFF16A34A),
+            ),
+          );
+        }
+      } else {
+        final msg = perm == 'denied'
+            ? AppStrings.tr('push_blocked_label', lang)
+            : AppStrings.tr('push_ios_hint', lang);
+        if (modalCtx.mounted) {
+          ScaffoldMessenger.of(modalCtx).showSnackBar(
+            SnackBar(content: Text(msg)),
+          );
+        }
+      }
+    } catch (e) {
+      if (modalCtx.mounted) {
+        ScaffoldMessenger.of(modalCtx).showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pushBusy = false);
+      if (modalCtx.mounted) setModalState(() => _pushBusy = false);
+    }
+  }
+
+  Future<void> _sendTestPush(BuildContext modalCtx) async {
+    try {
+      final api = context.read<AdminAppNotifier>().api;
+      final res = await api.sendWebPushTest();
+      if (!modalCtx.mounted) return;
+      ScaffoldMessenger.of(modalCtx).showSnackBar(
+        SnackBar(
+          content: Text(res['message']?.toString() ?? 'OK'),
+          backgroundColor: const Color(0xFF16A34A),
+        ),
+      );
+    } catch (e) {
+      if (!modalCtx.mounted) return;
+      ScaffoldMessenger.of(modalCtx).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    }
+  }
+
+  String _formatRelativeTime(Map<String, dynamic> item, String lang) {
+    final createdRaw = item['created_at']?.toString();
+    if (createdRaw != null && createdRaw.isNotEmpty) {
+      final parsed = DateTime.tryParse(createdRaw)?.toLocal();
+      if (parsed != null) {
+        final diff = DateTime.now().difference(parsed);
+        final secs = diff.inSeconds < 0 ? 0 : diff.inSeconds;
+        if (secs < 60) {
+          return lang == 'en'
+              ? 'Just now'
+              : (lang == 'ar' ? 'الآن' : 'ئێستا');
+        }
+        if (secs < 3600) {
+          final m = (secs ~/ 60).clamp(1, 59);
+          return lang == 'en'
+              ? '${m}m ago'
+              : (lang == 'ar' ? 'منذ $m د' : '$m خولەک لەمەوبەر');
+        }
+        if (secs < 86400) {
+          final h = (secs ~/ 3600).clamp(1, 23);
+          return lang == 'en'
+              ? '${h}h ago'
+              : (lang == 'ar' ? 'منذ $h س' : '$h کاتژمێر لەمەوبەر');
+        }
+        final d = (secs ~/ 86400).clamp(1, 999);
+        return lang == 'en'
+            ? '${d}d ago'
+            : (lang == 'ar' ? 'منذ $d ي' : '$d ڕۆژ لەمەوبەر');
+      }
+    }
+    return item['time_label']?.toString() ?? '';
   }
 
   IconData _iconFor(String? key) {
@@ -1062,6 +1225,11 @@ class _AdminNotificationsBellState extends State<AdminNotificationsBell> {
   Future<void> _showNotificationsModal(BuildContext context) async {
     final inbox = context.read<AdminInboxNotifier>();
     await inbox.load(silent: true);
+    if (kIsWeb) {
+      _pushPermission = WebPushBridge.permission;
+      final existing = await WebPushBridge.getExistingSubscription();
+      if (existing != null) _pushSubscribed = true;
+    }
 
     if (!context.mounted) return;
     final surfaces = AdminSurfaces.of(context);
@@ -1069,191 +1237,289 @@ class _AdminNotificationsBellState extends State<AdminNotificationsBell> {
     await showDialog<void>(
       context: context,
       barrierColor: RC.bg(Colors.black).withValues(alpha: 0.45),
-      builder: (ctx) => Consumer<AdminInboxNotifier>(
-        builder: (ctx, inboxState, _) {
-          final lang = ctx.watch<AdminAppNotifier>().lang;
-          final unread = inboxState.unreadCount;
-          final items = inboxState.items;
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Consumer<AdminInboxNotifier>(
+          builder: (ctx, inboxState, _) {
+            final lang = ctx.watch<AdminAppNotifier>().lang;
+            final unread = inboxState.unreadCount;
+            final items = inboxState.items;
+            final isPhone = MediaQuery.sizeOf(ctx).width < AdminBreakpoints.phone;
 
-          return Dialog(
-            backgroundColor: surfaces.dialog,
-            surfaceTintColor: Colors.transparent,
-            elevation: 16,
-            insetPadding: AdminBreakpoints.dialogInset(ctx),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
-              side: BorderSide(color: surfaces.border),
-            ),
-            child: Container(
-              width: AdminBreakpoints.dialogWidth(ctx, max: 420),
-              constraints: BoxConstraints(
-                maxHeight: AdminBreakpoints.dialogMaxHeight(ctx, fraction: 0.88),
+            return Dialog(
+              backgroundColor: surfaces.dialog,
+              surfaceTintColor: Colors.transparent,
+              elevation: 16,
+              insetPadding: AdminBreakpoints.dialogInset(ctx),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+                side: BorderSide(color: surfaces.border),
               ),
-              padding: EdgeInsets.all(
-                MediaQuery.sizeOf(ctx).width < AdminBreakpoints.phone ? 14 : 22,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
+              child: Container(
+                width: AdminBreakpoints.dialogWidth(ctx, max: 430),
+                constraints: BoxConstraints(
+                  maxHeight: AdminBreakpoints.dialogMaxHeight(ctx, fraction: 0.90),
+                ),
+                padding: EdgeInsets.all(isPhone ? 14 : 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: RC.bg(const Color(0xFFFFF7ED)),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.notifications_active_rounded,
+                            color: RC.fg(const Color(0xFFEA580C)),
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppStrings.tr('notifications', lang),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                  color: surfaces.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                unread > 0
+                                    ? AppStrings.trParams('unread_waiting', lang, {'n': '$unread'})
+                                    : AppStrings.tr('all_read', lang),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: surfaces.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (unread > 0) ...[
+                          const SizedBox(width: 6),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: () async {
+                              try {
+                                await inboxState.markAllRead();
+                              } catch (e) {
+                                if (ctx.mounted) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    SnackBar(content: Text(e.toString())),
+                                  );
+                                }
+                              }
+                            },
+                            child: Text(
+                              AppStrings.tr('mark_all_read', lang),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: RC.fg(const Color(0xFFEA580C)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (kIsWeb) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: _pushSubscribed
+                              ? RC.bg(const Color(0xFFECFDF5))
+                              : RC.bg(const Color(0xFFFFF7ED)),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _pushSubscribed
+                                ? RC.bg(const Color(0xFFA7F3D0))
+                                : RC.bg(const Color(0xFFFED7AA)),
+                          ),
+                        ),
                         child: Row(
                           children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: RC.bg(Color(0xFFFFF7ED)),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                Icons.notifications_active_rounded,
-                                color: RC.fg(Color(0xFFEA580C)),
-                                size: 22,
-                              ),
+                            Icon(
+                              _pushSubscribed
+                                  ? Icons.notifications_active_rounded
+                                  : (_pushPermission == 'denied'
+                                      ? Icons.notifications_off_rounded
+                                      : Icons.phonelink_ring_rounded),
+                              size: 20,
+                              color: _pushSubscribed
+                                  ? RC.fg(const Color(0xFF16A34A))
+                                  : RC.fg(const Color(0xFFEA580C)),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 8),
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    AppStrings.tr('notifications', lang),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w900,
-                                      color: AdminSurfaces.of(context).textPrimary,
-                                    ),
-                                  ),
-                                  Text(
-                                    tx(unread > 0
-                                        ? AppStrings.trParams('unread_waiting', lang, {'n': '$unread'})
-                                        : AppStrings.tr('all_read', lang)),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: AdminSurfaces.of(context).textSecondary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                _pushSubscribed
+                                    ? AppStrings.tr('push_enabled_label', lang)
+                                    : (_pushPermission == 'denied'
+                                        ? AppStrings.tr('push_blocked_label', lang)
+                                        : (!WebPushBridge.isSupported
+                                            ? AppStrings.tr('push_ios_hint', lang)
+                                            : AppStrings.tr('push_enable_desc', lang))),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: _pushSubscribed
+                                      ? RC.fg(const Color(0xFF166534))
+                                      : RC.fg(const Color(0xFF9A3412)),
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 8),
+                            if (_pushSubscribed)
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  backgroundColor: RC.bg(const Color(0xFF16A34A)),
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                onPressed: () => _sendTestPush(ctx),
+                                child: Text(
+                                  AppStrings.tr('push_test_btn', lang),
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                                ),
+                              )
+                            else if (WebPushBridge.isSupported && _pushPermission != 'denied')
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  backgroundColor: RC.bg(const Color(0xFFEA580C)),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                onPressed: _pushBusy
+                                    ? null
+                                    : () => _enableWebPush(ctx, setModalState, lang),
+                                child: Text(
+                                  _pushBusy ? '...' : AppStrings.tr('push_enable_btn', lang),
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                                ),
+                              ),
                           ],
                         ),
                       ),
-                      if (unread > 0) ...[
-                        const SizedBox(width: 8),
-                        TextButton(
-                          onPressed: () async {
-                            try {
-                              await inboxState.markAllRead();
-                            } catch (_) {}
-                          },
+                    ],
+                    const SizedBox(height: 12),
+                    Divider(height: 1, color: surfaces.hairline),
+                    const SizedBox(height: 8),
+                    if (items.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Center(
                           child: Text(
-                            AppStrings.tr('mark_all_read', lang),
+                            AppStrings.tr('no_notifications', lang),
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w700,
-                              color: RC.fg(Color(0xFFEA580C)),
+                              color: surfaces.textTertiary,
                             ),
                           ),
                         ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Divider(height: 1, color: AdminSurfaces.of(context).hairline),
-                  const SizedBox(height: 10),
-                  if (items.isEmpty)
-                    Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(
-                        child: Text(
-                          AppStrings.tr('no_notifications', lang),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: AdminSurfaces.of(context).textTertiary,
+                      )
+                    else
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 340),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: items.length,
+                            separatorBuilder: (_, __) =>
+                                Divider(height: 8, color: surfaces.hairline),
+                            itemBuilder: (_, i) {
+                              final item = items[i];
+                              final isUnread = item['is_read'] != true;
+                              final timeLabel = _formatRelativeTime(item, lang);
+                              return _buildNotificationItem(
+                                icon: _iconFor(item['icon']?.toString()),
+                                iconColor: _colorFor(item['color']?.toString()),
+                                title: (item['title_$lang'] ?? item['title_ku'] ?? '').toString(),
+                                subtitle: (item['body_$lang'] ?? item['body_ku'] ?? '').toString(),
+                                time: timeLabel,
+                                isUnread: isUnread,
+                                onTap: () async {
+                                  final key = item['id']?.toString();
+                                  if (key != null && isUnread) {
+                                    try {
+                                      await inboxState.markRead(key);
+                                    } catch (_) {}
+                                  }
+                                  if (!ctx.mounted) return;
+                                  Navigator.pop(ctx);
+                                  if (!context.mounted) return;
+                                  _navigateForItem(context, item);
+                                },
+                              );
+                            },
                           ),
                         ),
                       ),
-                    )
-                  else
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 360),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: items.length,
-                          separatorBuilder: (_, __) =>
-                              Divider(height: 8, color: AdminSurfaces.of(context).hairline),
-                          itemBuilder: (_, i) {
-                            final item = items[i];
-                            final isUnread = item['is_read'] != true;
-                            final timeLabel =
-                                item['time_label']?.toString() ?? '';
-                            return _buildNotificationItem(
-                              icon: _iconFor(item['icon']?.toString()),
-                              iconColor: _colorFor(item['color']?.toString()),
-                              title: item['title_ku']?.toString() ?? '',
-                              subtitle: item['body_ku']?.toString() ?? '',
-                              time: timeLabel,
-                              isUnread: isUnread,
-                              onTap: () async {
-                                final key = item['id']?.toString();
-                                if (key != null && isUnread) {
-                                  try {
-                                    await inboxState.markRead(key);
-                                  } catch (_) {}
-                                }
-                                if (!ctx.mounted) return;
-                                Navigator.pop(ctx);
-                                if (!context.mounted) return;
-                                _navigateForItem(context, item);
-                              },
-                            );
-                          },
+                    const SizedBox(height: 12),
+                    Divider(height: 1, color: surfaces.hairline),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: RC.fg(const Color(0xFFEA580C)),
+                        side: BorderSide(color: RC.bg(const Color(0xFFFFEDD5))),
+                        backgroundColor: RC.bg(const Color(0xFFFFF7ED)),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                    ),
-                  const SizedBox(height: 16),
-                  Divider(height: 1, color: AdminSurfaces.of(context).hairline),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: RC.fg(Color(0xFFEA580C)),
-                      side: BorderSide(color: RC.bg(Color(0xFFFFEDD5))),
-                      backgroundColor: RC.bg(Color(0xFFFFF7ED)),
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        if (widget.onGoToSettings != null) {
+                          widget.onGoToSettings!();
+                        } else {
+                          context.read<AdminNavNotifier>().setTabIndex(AdminNavNotifier.indexForPath('/support'));
+                          context.go('/support');
+                        }
+                      },
+                      icon: const Icon(Icons.settings_outlined, size: 16),
+                      label: Text(
+                        AppStrings.tr('notification_settings', lang),
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
                       ),
                     ),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      if (widget.onGoToSettings != null) {
-                        widget.onGoToSettings!();
-                      } else {
-                        context.read<AdminNavNotifier>().setTabIndex(AdminNavNotifier.indexForPath('/support'));
-                        context.go('/support');
-                      }
-                    },
-                    icon: const Icon(Icons.settings_outlined, size: 16),
-                    label: Text(AppStrings.tr('notification_settings', lang),
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -1326,7 +1592,7 @@ class _AdminNotificationsBellState extends State<AdminNotificationsBell> {
                   if (time.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      tx(time),
+                      time,
                       style: TextStyle(
                         fontSize: 10,
                         color: AdminSurfaces.of(context).textTertiary,

@@ -108,9 +108,13 @@ else
   systemctl enable postgresql
 
   echo "Configuring PostgreSQL database 'rega_db'..."
-  sudo -u postgres psql -c "CREATE USER postgres WITH PASSWORD 'password123' SUPERUSER;" 2>/dev/null || true
-  sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'password123';" 2>/dev/null || true
+  DB_PASS="${REGA_DB_PASSWORD:-$(openssl rand -base64 24 | tr -d '=+/' | cut -c1-24)}"
+  sudo -u postgres psql -c "CREATE USER postgres WITH PASSWORD '$DB_PASS' SUPERUSER;" 2>/dev/null || true
+  sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD '$DB_PASS';" 2>/dev/null || true
   sudo -u postgres psql -c "CREATE DATABASE rega_db OWNER postgres;" 2>/dev/null || true
+  echo "$DB_PASS" > /root/.rega_db_password
+  chmod 600 /root/.rega_db_password
+  echo -e "${YELLOW}DB password saved to /root/.rega_db_password — change seeded demo logins after first login.${NC}"
 
   echo -e "${BLUE}[4/5] Setting up Laravel Backend...${NC}"
   cd "$PROJECT_DIR/rega_backend"
@@ -123,7 +127,7 @@ else
   sed -i "s/DB_PORT=.*/DB_PORT=5432/" .env
   sed -i "s/DB_DATABASE=.*/DB_DATABASE=rega_db/" .env
   sed -i "s/DB_USERNAME=.*/DB_USERNAME=postgres/" .env
-  sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=password123/" .env
+  sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=$DB_PASS/" .env
   sed -i "s|APP_URL=.*|APP_URL=http://$SERVER_IP:8001|" .env
 
   composer install --no-dev --optimize-autoloader --no-interaction
@@ -172,18 +176,20 @@ echo -e "${GREEN}====================================================${NC}"
 echo ""
 echo -e "🔹 ${YELLOW}Backend API Health:${NC}     http://$SERVER_IP:8001/api/health"
 echo -e "🔹 ${YELLOW}Admin Control Center:${NC}   http://$SERVER_IP:8080"
-echo -e "🔹 ${YELLOW}Vendor App (Froshyar):${NC}  http://$SERVER_IP:8081/?bypass=true"
-echo -e "🔹 ${YELLOW}Customer Marketplace:${NC}   http://$SERVER_IP:8082/?bypass=true"
-echo -e "🔹 ${YELLOW}Delivery Captain App:${NC}   http://$SERVER_IP:8083/?bypass=true"
+echo -e "🔹 ${YELLOW}Vendor App (Froshyar):${NC}  http://$SERVER_IP:8081"
+echo -e "🔹 ${YELLOW}Customer Marketplace:${NC}   http://$SERVER_IP:8082"
+echo -e "🔹 ${YELLOW}Delivery Captain App:${NC}   http://$SERVER_IP:8083"
 if [ "$DEPLOY_CHOICE" = "1" ]; then
 echo -e "🔹 ${YELLOW}Port 80 Unified Hub:${NC}    http://$SERVER_IP/"
 fi
 echo ""
-echo -e "${GREEN}Default Seeded Credentials (Password: password123):${NC}"
+echo -e "${YELLOW}Demo seeded logins (LOCAL/DEMO ONLY — change before public traffic):${NC}"
+echo "- Password for all seeds: password123"
 echo "- Super Admin: 07700000001 (or admin@rega.iq)"
 echo "- Vendor:      07701112233"
 echo "- Delivery:    07501234567"
 echo "- Customer:    07703331122"
+echo -e "${YELLOW}Guest checkout accounts now get random passwords (not password123).${NC}"
 echo ""
 echo -e "${BLUE}Check Service Status:${NC}"
 if [ "$DEPLOY_CHOICE" = "1" ]; then

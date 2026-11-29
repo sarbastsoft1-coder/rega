@@ -130,6 +130,40 @@ class VendorApiService {
     }
   }
 
+  Future<String?> getWebPushVapidKey() async {
+    try {
+      final res = await http
+          .get(
+            Uri.parse('$baseUrl/web-push/vapid-public-key'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        final key = body['data']?['public_key']?.toString() ?? '';
+        return key.isEmpty ? null : key;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<bool> subscribeWebPush(Map<String, dynamic> subscription) async {
+    await ensureAuthenticated();
+    if (!isAuthenticated) return false;
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/web-push/subscribe'),
+            headers: _headers(),
+            body: jsonEncode({...subscription, 'app': 'vendor'}),
+          )
+          .timeout(const Duration(seconds: 8));
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> ensureAuthenticated() async {
     if (isAuthenticated) return true;
     try {

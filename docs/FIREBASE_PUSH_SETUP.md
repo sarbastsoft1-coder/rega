@@ -1,7 +1,8 @@
-# REGA push notifications (customer + vendor + delivery)
+# REGA push notifications (customer + vendor + delivery + admin)
 
-Lock-screen FCM for all three mobile apps when the app is backgrounded or closed.
-Foreground shows a 3s in-app banner (and tray notification on vendor/driver).
+Lock-screen FCM for mobile apps when backgrounded or closed.
+Foreground shows a 3s in-app banner (and tray notification on vendor/driver/admin).
+Admin web also uses VAPID web-push (`app: admin`).
 
 ## 1. Firebase Console
 1. Create (or reuse) one Firebase project.
@@ -9,10 +10,12 @@ Foreground shows a 3s in-app banner (and tray notification on vendor/driver).
    - Customer: `com.example.xera` → `rega/android/app/google-services.json`
    - Vendor: `com.example.rega_froshyar` → `rega_froshyar/android/app/google-services.json`
    - Delivery: `com.example.rega_delivery` → `rega_delivery/android/app/google-services.json`
+   - Admin: `com.example.rega_admin` → `rega_admin/android/app/google-services.json`
 3. Add iOS apps:
    - Customer: `iq.rega.customer`
    - Vendor: `iq.rega.vendor`
    - Delivery: `iq.rega.delivery`
+   - Admin: `iq.rega.admin`
 4. Download each `GoogleService-Info.plist` into the matching `ios/Runner/` folder.
 5. Optionally run `flutterfire configure` in each app folder to refresh `lib/firebase_options.dart`.
 6. Project settings → Service accounts → Generate new private key → save as:
@@ -30,6 +33,7 @@ Foreground shows a 3s in-app banner (and tray notification on vendor/driver).
 | Customer | `rega_customer_push` |
 | Vendor | `rega_vendor_push` |
 | Delivery | `rega_driver_push` |
+| Admin | `rega_admin_push` |
 
 Backend picks the channel from the user role (`vendor` / `driver` / other).
 

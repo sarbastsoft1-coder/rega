@@ -104,13 +104,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
   String _deliveredOrdersKPI = '٠';
 
   static String _toDigits(dynamic input) {
+    final s = input.toString();
+    if (RegaI18n.lang == 'en') return RegaI18n.toWesternDigits(s);
     const en = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
     const ku = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    String s = input.toString();
+    var out = s;
     for (int i = 0; i < 10; i++) {
-      s = s.replaceAll(en[i], ku[i]);
+      out = out.replaceAll(en[i], ku[i]);
     }
-    return s;
+    return out;
   }
 
   List<AdminOrderItem> _orders = [];
@@ -974,10 +976,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final gap = width < AdminBreakpoints.phone ? 10.0 : 16.0;
-        final int cols = width >= AdminBreakpoints.kpiFourCol
-            ? 4
-            : (width >= 520 ? 2 : 1);
+        final gap = adminKpiGap(width);
+        final int cols = adminKpiCols(width);
         final cardWidth = AdminBreakpoints.cardWidth(width, cols, gap);
         return Wrap(
           spacing: gap,
@@ -1045,70 +1045,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
     required Color iconBg,
     required Color iconColor,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          // Icon Container
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: iconColor, size: 22),
-          ),
-          const SizedBox(width: 10),
-          // Value & Title
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  tx(title),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: AdminSurfaces.of(context).textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: Text(
-                    tx(value),
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                      color: valueColor,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return AdminKpiTile(
+      title: title,
+      value: value,
+      icon: icon,
+      iconBg: iconBg,
+      iconColor: iconColor,
+      valueColor: valueColor,
     );
   }
+
+
 
   // ============================================================================
   // 3. FILTER BAR (Matching Screenshot: Calendar, Status, City, Reset)

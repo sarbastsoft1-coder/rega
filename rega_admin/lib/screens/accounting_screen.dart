@@ -330,7 +330,7 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
       builder: (context, constraints) {
         final compactList = constraints.maxWidth < 600;
         final phoneGrid = constraints.maxWidth < 560;
-        final cols = constraints.maxWidth >= 1100 ? 4 : (constraints.maxWidth >= 560 ? 2 : 1);
+        final cols = constraints.maxWidth >= 1100 ? 4 : 2;
 
         return ListView(
           padding: EdgeInsets.symmetric(horizontal: padH, vertical: 14),
@@ -341,9 +341,9 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: cols,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                mainAxisExtent: phoneGrid ? 98 : 162,
+                crossAxisSpacing: phoneGrid ? 8 : 12,
+                mainAxisSpacing: phoneGrid ? 8 : 12,
+                mainAxisExtent: phoneGrid ? 80 : 162,
               ),
               itemBuilder: (_, idx) => kpiCards[idx],
             ),
@@ -1444,16 +1444,16 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
         LayoutBuilder(
           builder: (context, c) {
             final phone = c.maxWidth < 560;
-            final cols = c.maxWidth >= 960 ? 3 : (c.maxWidth >= 560 ? 2 : 1);
+            final cols = c.maxWidth >= 960 ? 3 : 2;
             return GridView.builder(
               itemCount: reportCards.length,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: cols,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                mainAxisExtent: phone ? 98 : 158,
+                crossAxisSpacing: phone ? 8 : 10,
+                mainAxisSpacing: phone ? 8 : 10,
+                mainAxisExtent: phone ? 80 : 158,
               ),
               itemBuilder: (_, idx) => reportCards[idx],
             );

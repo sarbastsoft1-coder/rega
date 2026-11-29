@@ -1259,7 +1259,7 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
         LayoutBuilder(
           builder: (context, kpiConstraints) {
             final w = kpiConstraints.maxWidth;
-            final cols = w < 560 ? 1 : (w < 960 ? 2 : 3);
+            final cols = (w < 960 ? 2 : 3);
             final isPhone = w < AdminBreakpoints.phone;
             final kpis = <Widget>[
               StatKpiCard(
@@ -1311,9 +1311,9 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
               itemCount: kpis.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: cols,
-                mainAxisSpacing: 14,
-                crossAxisSpacing: 14,
-                mainAxisExtent: isPhone ? 84 : 162,
+                mainAxisSpacing: isPhone ? 8 : 14,
+                crossAxisSpacing: isPhone ? 8 : 14,
+                mainAxisExtent: isPhone ? 80 : 162,
               ),
               itemBuilder: (_, idx) => kpis[idx],
             );

@@ -991,14 +991,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final cols = width >= AdminBreakpoints.kpiFourCol
-            ? 4
-            : (width >= AdminBreakpoints.kpiTwoCol ? 2 : 1);
-        final cardWidth = AdminBreakpoints.cardWidth(width, cols, 16);
+        final gap = adminKpiGap(width);
+        final cols = adminKpiCols(width);
+        final cardWidth = AdminBreakpoints.cardWidth(width, cols, gap);
         final lang = _lang;
         return Wrap(
-          spacing: 16,
-          runSpacing: 16,
+          spacing: gap,
+          runSpacing: gap,
           children: [
             SizedBox(
               width: cardWidth,
@@ -1053,72 +1052,16 @@ class _CustomersScreenState extends State<CustomersScreen> {
     required Color iconBg,
     required Color iconColor,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          // Icon Box
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: iconColor, size: 22),
-          ),
-          const SizedBox(width: 12),
-          // Value & Title
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  tx(title),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: AdminSurfaces.of(context).textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      tx(value),
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
-                        color: AdminSurfaces.of(context).textPrimary,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return AdminKpiTile(
+      title: title,
+      value: value,
+      icon: icon,
+      iconBg: iconBg,
+      iconColor: iconColor,
     );
   }
+
+
 
   // ============================================================================
   // 3. MIDDLE SECTION: Filters on Right, Chart on Left (in RTL)

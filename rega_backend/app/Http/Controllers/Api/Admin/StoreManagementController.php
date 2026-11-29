@@ -7,6 +7,7 @@ use App\Models\Store;
 use App\Models\StoreCategory;
 use App\Models\User;
 use App\Services\OrderProfitService;
+use App\Support\SecurePassword;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -90,21 +91,24 @@ class StoreManagementController extends Controller
             'owner_name' => ['nullable', 'string', 'max:120'],
             'owner_phone' => ['nullable', 'string', 'max:30'],
             'owner_email' => ['nullable', 'email', 'max:150'],
-            'owner_password' => ['nullable', 'string', 'min:6'],
+            'owner_password' => ['nullable', 'string', 'min:8'],
             'initial_categories' => ['nullable', 'array'],
             'initial_categories.*' => ['string', 'max:100'],
         ]);
 
-        $result = DB::transaction(function () use ($validated) {
+        $generatedOwnerPassword = null;
+
+        $result = DB::transaction(function () use ($validated, &$generatedOwnerPassword) {
             $ownerPhone = preg_replace('/\s+/', '', $validated['owner_phone'] ?? $validated['phone']);
 
             $owner = User::where('phone', $ownerPhone)->first();
             if (! $owner) {
+                $generatedOwnerPassword = $validated['owner_password'] ?? SecurePassword::generate();
                 $owner = User::create([
                     'name' => $validated['owner_name'] ?? ('خاوەنی ' . $validated['name_ku']),
                     'phone' => $ownerPhone,
                     'email' => $validated['owner_email'] ?? null,
-                    'password' => $validated['owner_password'] ?? 'password123',
+                    'password' => $generatedOwnerPassword,
                     'role' => 'vendor',
                     'language' => 'ku',
                     'is_active' => true,
@@ -218,13 +222,19 @@ class StoreManagementController extends Controller
         $createdStore = $result['store'];
         $reused = $result['reused'];
 
-        return response()->json([
+        $payload = [
             'success' => true,
             'message' => $reused
                 ? 'فرۆشگای هەمان خاوەن نوێکرایەوە (دووبارە دروست نەکرا).'
                 : 'فرۆشگا و هەژماری فرۆشیار بە سەرکەوتوویی دروستکران.',
             'data' => $createdStore,
-        ], $reused ? 200 : 201);
+        ];
+        if ($generatedOwnerPassword !== null) {
+            $payload['temporary_owner_password'] = $generatedOwnerPassword;
+            $payload['message'] .= ' وشەی نهێنی کاتی خاوەن تەنها یەکجار نیشان دراوە.';
+        }
+
+        return response()->json($payload, $reused ? 200 : 201);
     }
 
     public function show(Store $store): JsonResponse

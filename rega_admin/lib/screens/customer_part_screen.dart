@@ -7,9 +7,11 @@ import '../core/theme/admin_breakpoints.dart';
 import '../core/theme/app_theme.dart';
 import '../state/admin_app_notifier.dart';
 import '../widgets/common_widgets.dart';
+import 'catalog_zones_screen.dart';
 import 'customers_screen.dart';
 import 'direct_requests_screen.dart';
 import 'live_radar_dialog.dart';
+import 'marketing_screen.dart';
 import '../widgets/send_customer_notification_dialog.dart';
 
 import '../rega_i18n.dart';
@@ -28,6 +30,14 @@ class CustomerPartScreen extends StatefulWidget {
   static const int directRequestsTabIndex = 2;
   /// بەڕێوەبردنی کڕیاران
   static const int customersManageTabIndex = 3;
+  /// بەشەکانی سەرەکی ئەپ
+  static const int appCategoriesTabIndex = 4;
+  /// ئاگاداری بۆ کڕیار
+  static const int customerNotificationsTabIndex = 5;
+  /// گەڕەکەکانی کەلار
+  static const int zonesTabIndex = 6;
+  /// کۆپۆن و ڕێکلامەکان (بانەر)
+  static const int couponsAdsTabIndex = 7;
 
   const CustomerPartScreen({
     super.key,
@@ -56,7 +66,12 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
   List<dynamic> _products = [];
   List<dynamic> _neighborhoods = [];
 
-  static const int _tabCount = 4;
+  static const int _tabCount = 8;
+
+  void _goToServiceCities() {
+    final idx = AdminNavNotifier.indexForPath('/service-cities');
+    context.read<AdminNavNotifier>().setTabIndex(idx);
+  }
 
   @override
   void initState() {
@@ -127,11 +142,6 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
     } finally {
       if (mounted && !silent) setState(() => _loading = false);
     }
-  }
-
-  void _goToServiceCities() {
-    final idx = AdminNavNotifier.indexForPath('/service-cities');
-    context.read<AdminNavNotifier>().setTabIndex(idx);
   }
 
   void _showSnack(String msg, {bool error = false}) {
@@ -582,117 +592,237 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
     );
   }
 
+  Widget _buildHubTab(IconData icon, String label, bool compact) {
+    if (compact) {
+      return Tab(
+        height: 40,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16),
+            const SizedBox(width: 6),
+            Text(label),
+          ],
+        ),
+      );
+    }
+    return Tab(icon: Icon(icon, size: 18), text: label);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final surfaces = AdminSurfaces.of(context);
-    final padH = AdminBreakpoints.pagePadH(context);
-    final isPhone =
-        MediaQuery.sizeOf(context).width < AdminBreakpoints.phone;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final h = MediaQuery.sizeOf(context).height;
+        final padH = AdminBreakpoints.pagePadH(context);
+        final isPhone = w < AdminBreakpoints.phone;
+        final isCompactBanner = isPhone || h < 640;
+        final stackHeader = w < 840;
+        final btnPad = isPhone
+            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
+            : null;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(padH, isPhone ? 10 : 16, padH, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tx('کڕیاران'),
-                      style: TextStyle(
-                        fontSize: isPhone ? 18 : 22,
-                        fontWeight: FontWeight.w900,
-                        color: surfaces.textPrimary,
-                      ),
+        final titleRow = Row(
+          children: [
+            Container(
+              padding: EdgeInsets.all(isPhone ? 8 : 10),
+              decoration: BoxDecoration(
+                color: RegaColors.gold,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                Icons.shopping_bag_rounded,
+                color: RC.fg(const Color(0xFF0F172A)),
+                size: isPhone ? 22 : 26,
+              ),
+            ),
+            SizedBox(width: isPhone ? 10 : 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tx('بەشی کڕیاران و مارکێتپڵەیس (REGA Customer Hub)'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: RegaColors.gold,
+                      fontSize: isPhone ? 15.5 : 18,
+                      fontWeight: FontWeight.w900,
                     ),
-                    const SizedBox(height: 2),
+                  ),
+                  if (!isCompactBanner)
                     Text(
-                      tx('بەڕێوەبردنی کڕیار، داواکاری و داواکاری ڕاستەوخۆ'),
+                      tx(
+                          'بەستراوەتەوە بە ئەپی کڕیاران (rega) • بەشەکانی سەرەکی، هەژمار، داواکاری، کۆپۆن و گەڕەکەکان'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
-                        color: surfaces.textSecondary,
-                      ),
+                          color: RC.fg(Colors.white70), fontSize: 12),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (!isPhone)
-                FilledButton.tonalIcon(
-                  onPressed: _showCreateCustomerOrderDialog,
-                  icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
-                  label: Text(tx('داواکاری نوێ')),
-                ),
-              IconButton(
-                tooltip: tx('نوێکردنەوە'),
-                onPressed: () => _load(),
-                icon: const Icon(Icons.sync_rounded),
-              ),
-            ],
-          ),
-        ),
-        if (isPhone)
-          Padding(
-            padding: EdgeInsets.fromLTRB(padH, 8, padH, 0),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.tonalIcon(
-                onPressed: _showCreateCustomerOrderDialog,
-                icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
-                label: Text(tx('داواکاری نوێ')),
+                ],
               ),
             ),
-          ),
-        Material(
-          color: surfaces.elevated,
-          child: TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            indicatorColor: RegaColors.orange,
-            indicatorWeight: 3,
-            labelColor: RegaColors.orange,
-            unselectedLabelColor: surfaces.textSecondary,
-            labelStyle:
-                const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-            dividerColor: surfaces.border,
-            tabs: [
-              Tab(text: tx('پوختە')),
-              Tab(
-                text: tx(
-                    'داواکاری کڕیاران (${_kpis['total_customer_orders'] ?? 0})'),
+          ],
+        );
+
+        final actionsWrap = Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: RegaColors.gold,
+                foregroundColor: RC.fg(const Color(0xFF0F172A)),
+                padding: btnPad,
               ),
-              Tab(text: tx('داواکاری ڕاستەوخۆ')),
-              Tab(text: tx('بەڕێوەبردنی کڕیاران')),
-            ],
-          ),
-        ),
-        Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-                  ? ErrorRetryView(message: _error!, onRetry: _load)
-                  : TabBarView(
-                      controller: _tabController,
+              onPressed: _showCreateCustomerOrderDialog,
+              icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
+              label: Text(
+                tx('داواکاری نوێ بۆ کڕیار'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                backgroundColor: RC.bg(Colors.white).withValues(alpha: 0.12),
+                foregroundColor: RC.fg(Colors.white),
+                padding: btnPad,
+              ),
+              onPressed: () => _load(),
+              icon: const Icon(Icons.sync_rounded, size: 18),
+              label: Text(
+                tx('نوێکردنەوە'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        );
+
+        return Column(
+          children: [
+            Container(
+              width: double.infinity,
+              margin: EdgeInsets.fromLTRB(
+                  padH, isCompactBanner ? 8 : 18, padH, 0),
+              padding: isCompactBanner
+                  ? const EdgeInsets.fromLTRB(12, 10, 12, 6)
+                  : const EdgeInsets.fromLTRB(22, 18, 22, 12),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    RC.bg(const Color(0xFF1E293B)),
+                    RC.bg(const Color(0xFF0F172A)),
+                  ],
+                  begin: AlignmentDirectional.centerStart,
+                  end: AlignmentDirectional.centerEnd,
+                ),
+                borderRadius:
+                    BorderRadius.circular(isCompactBanner ? 16 : 22),
+                border: Border.all(
+                  color: RegaColors.gold.withValues(alpha: 0.5),
+                  width: 1.4,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (stackHeader) ...[
+                    titleRow,
+                    SizedBox(height: isCompactBanner ? 8 : 12),
+                    actionsWrap,
+                  ] else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        _buildVipOverviewTab(),
-                        _buildCustomerOrdersTab(),
-                        DirectRequestsScreen(
-                          api: widget.api,
-                          lang: widget.lang,
-                          onChanged: widget.onDataChanged,
-                        ),
-                        CustomersScreen(
-                            api: widget.api, lang: widget.lang),
+                        Expanded(child: titleRow),
+                        const SizedBox(width: 12),
+                        Flexible(child: actionsWrap),
                       ],
                     ),
-        ),
-      ],
+                  SizedBox(height: isCompactBanner ? 8 : 14),
+                  TabBar(
+                    controller: _tabController,
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    indicatorColor: RegaColors.gold,
+                    indicatorWeight: 3.5,
+                    labelColor: RegaColors.gold,
+                    unselectedLabelColor: RC.fg(Colors.white70),
+                    labelStyle: const TextStyle(
+                        fontWeight: FontWeight.w900, fontSize: 13),
+                    dividerColor: Colors.transparent,
+                    tabs: [
+                      _buildHubTab(
+                          Icons.workspace_premium_rounded,
+                          tx('پوختە و کڕیاران'),
+                          isCompactBanner),
+                      _buildHubTab(
+                          Icons.receipt_long_rounded,
+                          tx(
+                              'داواکاری کڕیاران (${_kpis['total_customer_orders'] ?? 0})'),
+                          isCompactBanner),
+                      _buildHubTab(Icons.handshake_rounded,
+                          tx('داواکاری ڕاستەوخۆ'), isCompactBanner),
+                      _buildHubTab(Icons.groups_rounded,
+                          tx('بەڕێوەبردنی کڕیاران'), isCompactBanner),
+                      _buildHubTab(Icons.grid_view_rounded,
+                          tx('بەشەکانی سەرەکی ئەپ'), isCompactBanner),
+                      _buildHubTab(Icons.notifications_active_rounded,
+                          tx('ئاگاداری بۆ کڕیار'), isCompactBanner),
+                      _buildHubTab(Icons.location_city_rounded,
+                          tx('گەڕەکەکانی کەلار'), isCompactBanner),
+                      _buildHubTab(Icons.campaign_rounded,
+                          tx('کۆپۆن و ڕیکلامەکان'), isCompactBanner),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: isCompactBanner ? 6 : 12),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                      ? ErrorRetryView(message: _error!, onRetry: _load)
+                      : TabBarView(
+                          controller: _tabController,
+                          children: [
+                            _buildVipOverviewTab(),
+                            _buildCustomerOrdersTab(),
+                            DirectRequestsScreen(
+                              api: widget.api,
+                              lang: widget.lang,
+                              onChanged: widget.onDataChanged,
+                            ),
+                            CustomersScreen(
+                                api: widget.api, lang: widget.lang),
+                            CatalogZonesScreen(
+                              api: widget.api,
+                              lang: widget.lang,
+                              mode: CatalogZonesMode.categories,
+                            ),
+                            MarketingScreen(
+                              api: widget.api,
+                              lang: widget.lang,
+                              mode: MarketingMode.notifications,
+                            ),
+                            CatalogZonesScreen(
+                              api: widget.api,
+                              lang: widget.lang,
+                              mode: CatalogZonesMode.zones,
+                            ),
+                            MarketingScreen(
+                                api: widget.api, lang: widget.lang),
+                          ],
+                        ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -704,7 +834,7 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
         LayoutBuilder(
           builder: (context, kpiConstraints) {
             final w = kpiConstraints.maxWidth;
-            final cols = w < 560 ? 1 : (w < 980 ? 2 : 3);
+            final cols = (w < 980 ? 2 : 3);
             final isPhone = w < AdminBreakpoints.phone;
             final kpis = <Widget>[
               StatKpiCard(
@@ -758,9 +888,9 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
               itemCount: kpis.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: cols,
-                mainAxisSpacing: 14,
-                crossAxisSpacing: 14,
-                mainAxisExtent: isPhone ? 84 : 162,
+                mainAxisSpacing: isPhone ? 8 : 14,
+                crossAxisSpacing: isPhone ? 8 : 14,
+                mainAxisExtent: isPhone ? 80 : 162,
               ),
               itemBuilder: (_, idx) => kpis[idx],
             );
@@ -789,9 +919,22 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               ),
-              onPressed: _goToServiceCities,
+              onPressed: () =>
+                  _tabController.animateTo(CustomerPartScreen.zonesTabIndex),
               icon: const Icon(Icons.location_city_rounded, size: 18),
               label: Text(tx('گەڕەکەکان / ناوچەکان')),
+            ),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: RC.fg(const Color(0xFF0F172A)),
+                side: const BorderSide(color: RegaColors.gold),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+              onPressed: () => _tabController
+                  .animateTo(CustomerPartScreen.couponsAdsTabIndex),
+              icon: const Icon(Icons.campaign_rounded, size: 18),
+              label: Text(tx('کۆپۆن و ڕیکلامەکان')),
             ),
           ],
         ),

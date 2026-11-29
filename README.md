@@ -65,7 +65,9 @@ Run backend automated tests (PostgreSQL `rega_test_db`):
 php artisan test
 ```
 
-### Default Seeded Accounts (Password: `password123`)
+### Default Seeded Accounts (DEMO ONLY — Password: `password123`)
+
+> Change these before exposing the API to the public internet. Guest checkout / admin-created accounts use **random** passwords (never `password123`).
 
 - **Super Admin**: `07700000001` / `admin@rega.iq`
 - **Vendor (کەبابی مام ڕەشید)**: `07701112233`

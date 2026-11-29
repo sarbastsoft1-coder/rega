@@ -10,6 +10,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../firebase_options.dart';
 import '../vendor_api_service.dart';
+import 'web_push_bridge.dart';
 
 /// Payload shown on the 3s in-app banner / system tray.
 class PushBannerPayload {
@@ -53,7 +54,31 @@ class PushNotifications {
   void Function(PushBannerPayload payload)? onForegroundMessage;
 
   Future<void> init() async {
-    if (kIsWeb || _ready) return;
+    if (_ready) return;
+    if (kIsWeb) {
+      WebPushBridge.setMessageListener((msg) {
+        final type = msg['type']?.toString();
+        final raw = msg['payload'] is Map
+            ? Map<String, dynamic>.from(msg['payload'] as Map)
+            : const <String, dynamic>{};
+        final data = raw['data'] is Map
+            ? Map<String, dynamic>.from(raw['data'] as Map)
+            : const <String, dynamic>{};
+        final payload = PushBannerPayload(
+          title: (raw['title'] ?? data['title_ku'] ?? 'REGA Vendor').toString(),
+          body: (raw['body'] ?? data['body_ku'] ?? '').toString(),
+          data: data,
+        );
+        if (type == 'REGA_PUSH_RECEIVED') {
+          showInAppBanner(payload);
+          onForegroundMessage?.call(payload);
+        } else if (type == 'REGA_PUSH_CLICKED') {
+          onNotificationOpened?.call(payload);
+        }
+      });
+      _ready = true;
+      return;
+    }
 
     try {
       await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -121,9 +146,27 @@ class PushNotifications {
   }
 
   Future<bool> requestPermissionAndSync() async {
-    if (kIsWeb) return false;
     if (!_ready) await init();
     if (!_ready) return false;
+    if (kIsWeb) {
+      try {
+        final existing = await WebPushBridge.getExistingSubscription();
+        if (existing != null) {
+          return await VendorApiService.instance.subscribeWebPush(existing);
+        }
+        if (!WebPushBridge.isSupported) return false;
+        final vapid = await VendorApiService.instance.getWebPushVapidKey();
+        if (vapid == null || vapid.isEmpty) return false;
+        final res = await WebPushBridge.subscribe(vapid, promptUser: true);
+        if (res.ok && res.subscription != null) {
+          return await VendorApiService.instance.subscribeWebPush(res.subscription!);
+        }
+        return false;
+      } catch (e) {
+        debugPrint('REGA vendor web push failed: $e');
+        return false;
+      }
+    }
 
     try {
       final settings = await FirebaseMessaging.instance.requestPermission(

@@ -21,7 +21,7 @@ class ApiException implements Exception {
   ApiException(this.message, [this.statusCode]);
 
   @override
-  String toString() => message;
+  String toString() => tx(message);
 }
 
 class ApiClient {
@@ -33,6 +33,10 @@ class ApiClient {
 
   String _baseUrl = 'http://127.0.0.1:8001/api/v1';
   String? _token;
+
+  /// Fired once when the API returns 401 (expired/revoked Sanctum token).
+  void Function()? onUnauthorized;
+  bool _unauthorizedNotified = false;
 
   String get baseUrl => _baseUrl;
   String? get token => _token;
@@ -114,6 +118,9 @@ class ApiClient {
 
   Future<void> setToken(String? token) async {
     _token = token;
+    if (token != null && token.isNotEmpty) {
+      _unauthorizedNotified = false;
+    }
     final prefs = await SharedPreferences.getInstance();
     if (token == null || token.isEmpty) {
       await prefs.remove(_prefTokenKey);
@@ -223,6 +230,14 @@ class ApiClient {
       return decoded;
     }
 
+    if (res.statusCode == 401) {
+      await setToken(null);
+      if (!_unauthorizedNotified) {
+        _unauthorizedNotified = true;
+        onUnauthorized?.call();
+      }
+    }
+
     String msg = decoded['message']?.toString() ?? 'هەڵەیەک ڕوویدا (${res.statusCode})';
     if (decoded['errors'] is Map) {
       final errs = (decoded['errors'] as Map).values.expand((e) => e is List ? e : [e]).join('\n');
@@ -254,6 +269,21 @@ class ApiClient {
   Future<Map<String, dynamic>> me() async {
     final res = await _send('GET', '/auth/me');
     return res['data'] as Map<String, dynamic>? ?? {};
+  }
+
+  Future<Map<String, dynamic>> updateProfile(Map<String, dynamic> payload) async {
+    final res = await _send('PUT', '/auth/profile', body: payload);
+    return res['data'] as Map<String, dynamic>? ?? {};
+  }
+
+  Future<bool> updateFcmToken(String token) async {
+    if (token.trim().isEmpty || !isAuthenticated) return false;
+    try {
+      await updateProfile({'fcm_token': token.trim()});
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> logout() async {
@@ -296,6 +326,40 @@ class ApiClient {
   Future<Map<String, dynamic>> markAdminInboxAllRead() async {
     final res = await _send('POST', '/admin/inbox/mark-all-read');
     return res['data'] as Map<String, dynamic>? ?? {};
+  }
+
+  // --- Web Push (VAPID mobile/desktop background notifications) ---
+  Future<String?> getWebPushVapidKey() async {
+    final res = await _send('GET', '/web-push/vapid-public-key');
+    final data = res['data'] as Map<String, dynamic>? ?? {};
+    final key = data['public_key']?.toString() ?? '';
+    return key.isEmpty ? null : key;
+  }
+
+  Future<Map<String, dynamic>> getWebPushStatus() async {
+    final res = await _send('GET', '/web-push/status');
+    return res['data'] as Map<String, dynamic>? ?? {};
+  }
+
+  Future<Map<String, dynamic>> subscribeWebPush(
+    Map<String, dynamic> subscription, {
+    String app = 'admin',
+  }) async {
+    final res = await _send('POST', '/web-push/subscribe', body: {
+      ...subscription,
+      'app': app,
+    });
+    return res['data'] as Map<String, dynamic>? ?? {};
+  }
+
+  Future<void> unsubscribeWebPush(String endpoint) async {
+    await _send('POST', '/web-push/unsubscribe', body: {
+      'endpoint': endpoint,
+    });
+  }
+
+  Future<Map<String, dynamic>> sendWebPushTest() async {
+    return _send('POST', '/web-push/test');
   }
 
   // --- Orders & Dispatch ---

@@ -932,11 +932,17 @@ class AppStrings {
     'search_system': {'ku': '...گەڕان لە ناو سیستەمدا', 'ar': '...البحث في النظام', 'en': 'Search the system...'},
     'no_results': {'ku': 'هیچ ئەنجامێک نەدۆزرایەوە', 'ar': 'لم يتم العثور على نتائج', 'en': 'No results found'},
     'notifications': {'ku': 'ئاگادارکردنەوەکان', 'ar': 'الإشعارات', 'en': 'Notifications'},
-    'mark_all_read': {'ku': 'هەمووی بە خوێندراو دابنێ', 'ar': 'تعليمليم الكل كمقروء', 'en': 'Mark all as read'},
+    'mark_all_read': {'ku': 'هەمووی بخوێنەرەوە', 'ar': 'تحديد الكل كمقروء', 'en': 'Mark all read'},
     'no_notifications': {'ku': 'هیچ ئاگادارییەکی لە چاوەڕوانیدا نییە', 'ar': 'لا توجد إشعارات معلقة', 'en': 'No pending notifications'},
     'notification_settings': {'ku': 'ڕێکخستنەکانی ئاگادارکردنەوە', 'ar': 'إعدادات الإشعارات', 'en': 'Notification settings'},
     'unread_waiting': {'ku': '{n} ئاگاداری نوێ لە چاوەڕوانیدایە', 'ar': '{n} إشعارات جديدة بانتظارك', 'en': '{n} new notifications waiting'},
     'all_read': {'ku': 'هەموو ئاگادارییەکان خوێندراونەتەوە', 'ar': 'تمت قراءة كل الإشعارات', 'en': 'All notifications read'},
+    'push_enable_btn': {'ku': 'چالاککردنی ئاگاداری مۆبایل', 'ar': 'تفعيل إشعارات الهاتف', 'en': 'Enable phone alerts'},
+    'push_enabled_label': {'ku': 'ئاگاداری مۆبایل چالاکە (تەنانەت کاتێک ئەپ داخراوە)', 'ar': 'إشعارات الهاتف مفعلة (حتى عند إغلاق التطبيق)', 'en': 'Phone alerts active (even when closed)'},
+    'push_enable_desc': {'ku': 'ئاگاداری وەربگرە کاتێک ئەپەکە داخراوە', 'ar': 'استلم الإشعارات حتى عندما يكون التطبيق مغلقاً', 'en': 'Receive alerts even when app is closed'},
+    'push_blocked_label': {'ku': 'ئاگاداری لە وێبگەڕ بلۆک کراوە — ڕێگەی پێ بدە لە Settings', 'ar': 'الإشعارات محظورة في المتصفح — اسمح بها من الإعدادات', 'en': 'Blocked in browser — allow in site settings'},
+    'push_test_btn': {'ku': 'تاقیکردنەوە', 'ar': 'اختبار', 'en': 'Test'},
+    'push_ios_hint': {'ku': 'بۆ ئایفۆن: Share → Add to Home Screen پاشان چالاکی بکە', 'ar': 'للآيفون: مشاركة ← إضافة للشاشة الرئيسية ثم التفعيل', 'en': 'iPhone: Share → Add to Home Screen, then enable'},
     // ── Customers ──────────────────────────────────────────────
     'customers_title': {'ku': 'بەڕێوەبردنی کڕیاران', 'ar': 'إدارة العملاء', 'en': 'Customer Management'},
     'customers_subtitle': {

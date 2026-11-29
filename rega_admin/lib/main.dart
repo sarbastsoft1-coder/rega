@@ -4,13 +4,13 @@ import 'package:provider/provider.dart';
 import 'app/app_router.dart';
 import 'core/api/api_client.dart';
 import 'core/localization/app_strings.dart';
+import 'core/services/admin_push_notifications.dart';
 import 'core/services/ensure_file_picker_stub.dart'
     if (dart.library.js_interop) 'core/services/ensure_file_picker_web.dart';
 import 'core/theme/app_theme.dart';
 import 'state/admin_app_notifier.dart';
 import 'state/admin_domain_notifiers.dart';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' show MapboxOptions;
 import 'map/mapbox_tiles.dart';
 import 'rega_i18n.dart';
@@ -33,6 +33,13 @@ void main() async {
     lang: savedLang,
     isDark: savedDark,
   );
+  api.onUnauthorized = () {
+    appState.setUser(null);
+  };
+
+  AdminPushNotifications.instance.bindApi(api);
+  await AdminPushNotifications.instance.init();
+
   final nav = AdminNavNotifier();
   final dashboard = DashboardNotifier(api);
   final inbox = AdminInboxNotifier(api);
@@ -74,7 +81,11 @@ class _RegaAdminAppState extends State<RegaAdminApp> {
   void initState() {
     super.initState();
     _router = createAdminRouter(refreshListenable: widget.appState);
-    widget.appState.restoreSession();
+    widget.appState.restoreSession().then((_) {
+      if (widget.appState.isLoggedIn) {
+        AdminPushNotifications.instance.requestPermissionAndSync(promptUser: false);
+      }
+    });
   }
 
   @override
@@ -101,7 +112,7 @@ class _RegaAdminAppState extends State<RegaAdminApp> {
           data: mediaQuery.copyWith(textScaler: clampedTextScaler),
           child: Directionality(
             textDirection: app.textDirection,
-            child: child ?? const SizedBox.shrink(),
+            child: AdminPushBannerHost(child: child ?? const SizedBox.shrink()),
           ),
         );
       },

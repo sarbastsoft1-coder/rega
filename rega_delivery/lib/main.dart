@@ -23,6 +23,7 @@ import 'map/mapbox_tiles.dart';
 import 'rega_i18n.dart';
 import 'rega_colors.dart';
 import 'services/push_notifications.dart';
+import 'services/web_push_bridge.dart';
 import 'services/driver_network.dart';
 import 'services/driver_mutation_queue.dart';
 import 'services/driver_sync_plan.dart';
@@ -310,6 +311,7 @@ class _DriverMainScreenState extends State<DriverMainScreen>
 
   // لیستی ئاگادارکردنەوەکان (تەنها لە داتای ڕاستەقینە)
   final List<Map<String, String>> _notifications = [];
+  List<Map<String, dynamic>> _backendNotifications = [];
 
   // لیستی هەموو داواکارییەکان بۆ بەشی لیست (مێژوو + بەردەست)
   List<Map<String, dynamic>> get _allOrdersData {
@@ -478,6 +480,23 @@ class _DriverMainScreenState extends State<DriverMainScreen>
     DriverNetwork.instance.addListener(_netListener!);
     DriverMutationQueue.instance.addListener(_queueListener!);
     DriverMutationQueue.instance.scheduleDrain();
+    PushNotifications.instance.onForegroundMessage = (_) {
+      if (!mounted) return;
+      setState(() => _hasNewNotifications = true);
+      unawaited(_refreshBackendDriverData(forceFull: true));
+    };
+    PushNotifications.instance.onNotificationOpened = (payload) {
+      if (!mounted) return;
+      unawaited(_refreshBackendDriverData(forceFull: true));
+      final orderNum = payload.data['order_number']?.toString();
+      if (orderNum != null && orderNum.isNotEmpty) {
+        setState(() {
+          _searchQuery = orderNum;
+          _searchController.text = orderNum;
+        });
+        _goTab(1);
+      }
+    };
   }
 
   @override
@@ -668,6 +687,7 @@ class _DriverMainScreenState extends State<DriverMainScreen>
       final supportFuture = effective.supportContacts
           ? DriverApiService.instance.fetchSupportContacts()
           : Future<Map<String, dynamic>>.value(_supportContacts);
+      final notifsFuture = DriverApiService.instance.fetchNotifications();
 
       final profile = await profileFuture;
       final active = effective.activeOrder ? await activeFuture : null;
@@ -678,10 +698,17 @@ class _DriverMainScreenState extends State<DriverMainScreen>
       final weekEarn = await weekEarnFuture;
       final monthEarn = await monthEarnFuture;
       final support = await supportFuture;
+      final notifs = await notifsFuture;
 
       if (!mounted) return;
 
       setState(() {
+        if (notifs.isNotEmpty) {
+          _backendNotifications = notifs;
+          if (notifs.any((n) => n['is_read'] != true)) {
+            _hasNewNotifications = true;
+          }
+        }
         if (effective.supportContacts && support.isNotEmpty) {
           _supportContacts = support;
         }
@@ -3608,152 +3635,382 @@ class _DriverMainScreenState extends State<DriverMainScreen>
     );
   }
 
+  String _formatDriverNotifTime(String? iso) {
+    if (iso == null || iso.isEmpty) return '';
+    final parsed = DateTime.tryParse(iso)?.toLocal();
+    if (parsed == null) return '';
+    final secs = DateTime.now().difference(parsed).inSeconds;
+    if (secs < 60) return tx('ئێستا');
+    if (secs < 3600) return '${(secs ~/ 60).clamp(1, 59)} ${tx('خولەک لەمەوبەر')}';
+    if (secs < 86400) return '${(secs ~/ 3600).clamp(1, 23)} ${tx('کاتژمێر لەمەوبەر')}';
+    return '${(secs ~/ 86400).clamp(1, 999)} ${tx('ڕۆژ لەمەوبەر')}';
+  }
+
   void _showNotificationsBottomSheet() {
+    bool pushBusy = false;
+    bool pushSubscribed = PushNotifications.instance.isWebSubscribed;
+    String pushPerm = kIsWeb ? WebPushBridge.permission : 'granted';
+
+    unawaited(DriverApiService.instance.fetchNotifications().then((rows) {
+      if (!mounted) return;
+      setState(() => _backendNotifications = rows);
+    }));
+    unawaited(DriverApiService.instance.markNotificationsRead());
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Align(
-        alignment: Alignment.bottomCenter,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: RegaResponsive.dialogMaxWidth(ctx, cap: 580),
-          ),
-          child: Container(
-            height: MediaQuery.of(context).size.height * 0.7,
-            decoration: BoxDecoration(
-              color: RC.bg(Colors.white),
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(32),
-                topRight: Radius.circular(32),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final merged = <Map<String, String>>[
+            for (final n in _backendNotifications)
+              {
+                'title': (n['title_ku'] ?? n['title_en'] ?? 'REGA').toString(),
+                'body': (n['body_ku'] ?? n['body_en'] ?? '').toString(),
+                'time': _formatDriverNotifTime(n['created_at']?.toString()),
+                'id': RegExp(r'#?[A-Z0-9-]{3,}')
+                        .firstMatch((n['title_ku'] ?? '').toString())
+                        ?.group(0)
+                        ?.replaceAll('#', '') ??
+                    '',
+                'unread': n['is_read'] != true ? '1' : '0',
+              },
+            for (final local in _notifications)
+              if (!_backendNotifications.any((b) =>
+                  (b['title_ku'] ?? '').toString().contains(local['id'] ?? '')))
+                {
+                  'title': t('new_order_notif').replaceAll('%s', local['id'] ?? ''),
+                  'body': '',
+                  'time': tx(local['time'] ?? ''),
+                  'id': local['id'] ?? '',
+                  'unread': '0',
+                },
+          ];
+
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: RegaResponsive.dialogMaxWidth(ctx, cap: 580),
               ),
-            ),
-            child: Column(
-          children: [
-            // Header
-            Container(
-              padding: EdgeInsets.all(RegaResponsive.pagePadding(ctx).clamp(14.0, 20.0)),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  InkWell(
-                    onTap: () => Navigator.pop(ctx),
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: RC.bg(Colors.grey.shade100), shape: BoxShape.circle),
-                      child: Icon(Icons.close, size: 20, color: RC.fg(Colors.black)),
-                    ),
+              child: Container(
+                height: MediaQuery.of(context).size.height * 0.74,
+                decoration: BoxDecoration(
+                  color: RC.bg(Colors.white),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(32),
+                    topRight: Radius.circular(32),
                   ),
-                  Flexible(
-                    child: Text(
-                      t('notifications'),
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: RC.fg(Color(0xFF1E293B))),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 36), // Spacer for balance
-                ],
-              ),
-            ),
-            Divider(height: 1, color: RC.bg(Color(0xFFF1F5F9))),
-            
-            // List
-            Expanded(
-              child: _notifications.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                ),
+                child: Column(
+                  children: [
+                    // Header
+                    Container(
+                      padding: EdgeInsets.all(
+                        RegaResponsive.pagePadding(ctx).clamp(14.0, 20.0),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Icon(Icons.notifications_off_outlined, size: 64, color: RC.fg(Colors.grey.shade200)),
-                          const SizedBox(height: 16),
-                          Text(t('no_notifications'), style: TextStyle(color: RC.fg(Colors.grey.shade400))),
+                          InkWell(
+                            onTap: () => Navigator.pop(ctx),
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: RC.bg(Colors.grey.shade100),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(Icons.close, size: 20, color: RC.fg(Colors.black)),
+                            ),
+                          ),
+                          Flexible(
+                            child: Text(
+                              t('notifications'),
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: RC.fg(const Color(0xFF1E293B)),
+                              ),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 36),
                         ],
                       ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _notifications.length,
-                      itemBuilder: (context, index) {
-                        final notif = _notifications[index];
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(16),
+                    ),
+                    if (kIsWeb)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
-                            color: RC.bg(Colors.white),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: RC.bg(Color(0xFFF1F5F9))),
-                            boxShadow: [BoxShadow(color: RC.bg(Colors.black).withOpacity(0.02), blurRadius: 10)],
+                            color: pushSubscribed
+                                ? const Color(0xFFECFDF5)
+                                : const Color(0xFFFFF7ED),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: pushSubscribed
+                                  ? const Color(0xFFA7F3D0)
+                                  : const Color(0xFFFED7AA),
+                            ),
                           ),
                           child: Row(
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      t('new_order_notif').replaceAll('%s', notif['id']!),
-                                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: RC.fg(Color(0xFF1E293B))),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      tx(notif['time']!),
-                                      style: TextStyle(fontSize: 12, color: RC.fg(Color(0xFF94A3B8)), fontWeight: FontWeight.w600),
-                                    ),
-                                    if (RegaResponsive.isPhone(ctx)) ...[
-                                      const SizedBox(height: 6),
-                                      Align(
-                                        alignment: AlignmentDirectional.centerStart,
-                                        child: TextButton(
-                                          style: TextButton.styleFrom(
-                                            padding: EdgeInsets.zero,
-                                            minimumSize: const Size(0, 28),
-                                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                          ),
-                                          onPressed: () {
-                                            Navigator.pop(ctx);
-                                            setState(() {
-                                              _searchQuery = notif['id']!;
-                                              _searchController.text = notif['id']!;
-                                            });
-                                            _goTab(1);
-                                          },
-                                          child: Text(t('view_details'), style: TextStyle(color: RC.fg(Color(0xFF16A34A)), fontWeight: FontWeight.w900, fontSize: 12)),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
+                              Icon(
+                                pushSubscribed
+                                    ? Icons.notifications_active_rounded
+                                    : Icons.phonelink_ring_rounded,
+                                size: 20,
+                                color: pushSubscribed
+                                    ? const Color(0xFF16A34A)
+                                    : const Color(0xFFEA580C),
                               ),
-                              if (!RegaResponsive.isPhone(ctx)) ...[
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: TextButton(
-                                    onPressed: () {
-                                      Navigator.pop(ctx);
-                                      setState(() {
-                                        _searchQuery = notif['id']!;
-                                        _searchController.text = notif['id']!;
-                                      });
-                                      _goTab(1);
-                                    },
-                                    child: Text(t('view_details'), style: TextStyle(color: RC.fg(Color(0xFF16A34A)), fontWeight: FontWeight.w900, fontSize: 12)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  pushSubscribed
+                                      ? tx('ئاگاداری مۆبایل چالاکە — تەنانەت کاتێک ئەپ داخراوە')
+                                      : (pushPerm == 'denied'
+                                          ? tx('ئاگاداری بلۆک کراوە لە وێبگەڕ — ڕێگەی پێ بدە')
+                                          : (!WebPushBridge.isSupported
+                                              ? tx('بۆ ئایفۆن: Share ← Add to Home Screen پاشان چالاکی بکە')
+                                              : tx('ئاگاداری داواکاری نوێ وەربگرە کاتێک ئەپ داخراوە'))),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: pushSubscribed
+                                        ? const Color(0xFF166534)
+                                        : const Color(0xFF9A3412),
                                   ),
                                 ),
-                              ],
+                              ),
+                              const SizedBox(width: 8),
+                              if (pushSubscribed)
+                                TextButton(
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    backgroundColor: const Color(0xFF16A34A),
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                  onPressed: pushBusy
+                                      ? null
+                                      : () async {
+                                          setSheetState(() => pushBusy = true);
+                                          final res = await DriverApiService.instance.sendWebPushTest();
+                                          if (!ctx.mounted) return;
+                                          setSheetState(() => pushBusy = false);
+                                          ScaffoldMessenger.of(ctx).showSnackBar(
+                                            SnackBar(
+                                              content: Text(res.message.isNotEmpty
+                                                  ? res.message
+                                                  : (res.ok ? 'OK' : 'Failed')),
+                                            ),
+                                          );
+                                        },
+                                  child: Text(
+                                    tx('تاقیکردنەوە'),
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                                  ),
+                                )
+                              else if (WebPushBridge.isSupported && pushPerm != 'denied')
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    backgroundColor: const Color(0xFFEA580C),
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                  onPressed: pushBusy
+                                      ? null
+                                      : () async {
+                                          setSheetState(() => pushBusy = true);
+                                          final ok = await PushNotifications.instance
+                                              .requestPermissionAndSync(promptUser: true);
+                                          if (!ctx.mounted) return;
+                                          setSheetState(() {
+                                            pushBusy = false;
+                                            pushSubscribed = ok;
+                                            pushPerm = WebPushBridge.permission;
+                                          });
+                                        },
+                                  child: Text(
+                                    pushBusy ? '...' : tx('چالاککردن'),
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
                             ],
                           ),
-                        );
-                      },
+                        ),
+                      ),
+                    Divider(height: 1, color: RC.bg(const Color(0xFFF1F5F9))),
+
+                    // List
+                    Expanded(
+                      child: merged.isEmpty
+                          ? Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.notifications_off_outlined,
+                                    size: 64,
+                                    color: RC.fg(Colors.grey.shade200),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    t('no_notifications'),
+                                    style: TextStyle(color: RC.fg(Colors.grey.shade400)),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: merged.length,
+                              itemBuilder: (context, index) {
+                                final notif = merged[index];
+                                final orderId = notif['id'] ?? '';
+                                final body = notif['body'] ?? '';
+                                final isUnread = notif['unread'] == '1';
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: RC.bg(Colors.white),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: isUnread
+                                          ? const Color(0xFFBBF7D0)
+                                          : RC.bg(const Color(0xFFF1F5F9)),
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: RC.bg(Colors.black).withOpacity(0.02),
+                                        blurRadius: 10,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              notif['title'] ?? '',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 14,
+                                                color: RC.fg(const Color(0xFF1E293B)),
+                                              ),
+                                            ),
+                                            if (body.isNotEmpty) ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                body,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: RC.fg(const Color(0xFF475569)),
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                            if ((notif['time'] ?? '').isNotEmpty) ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                notif['time']!,
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: RC.fg(const Color(0xFF94A3B8)),
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                            if (orderId.isNotEmpty &&
+                                                RegaResponsive.isPhone(ctx)) ...[
+                                              const SizedBox(height: 6),
+                                              Align(
+                                                alignment: AlignmentDirectional.centerStart,
+                                                child: TextButton(
+                                                  style: TextButton.styleFrom(
+                                                    padding: EdgeInsets.zero,
+                                                    minimumSize: const Size(0, 28),
+                                                    tapTargetSize:
+                                                        MaterialTapTargetSize.shrinkWrap,
+                                                  ),
+                                                  onPressed: () {
+                                                    Navigator.pop(ctx);
+                                                    setState(() {
+                                                      _searchQuery = orderId;
+                                                      _searchController.text = orderId;
+                                                    });
+                                                    _goTab(1);
+                                                  },
+                                                  child: Text(
+                                                    t('view_details'),
+                                                    style: TextStyle(
+                                                      color: RC.fg(const Color(0xFF16A34A)),
+                                                      fontWeight: FontWeight.w900,
+                                                      fontSize: 12,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                      if (orderId.isNotEmpty &&
+                                          !RegaResponsive.isPhone(ctx)) ...[
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: TextButton(
+                                            onPressed: () {
+                                              Navigator.pop(ctx);
+                                              setState(() {
+                                                _searchQuery = orderId;
+                                                _searchController.text = orderId;
+                                              });
+                                              _goTab(1);
+                                            },
+                                            child: Text(
+                                              t('view_details'),
+                                              style: TextStyle(
+                                                color: RC.fg(const Color(0xFF16A34A)),
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
                     ),
+                  ],
+                ),
+              ),
             ),
-          ],
-        ),
+          );
+        },
       ),
-    ),
-  ),
-);
+    );
   }
 
   // لاپەڕەی لیستی داواکارییەکان (Orders List Screen)

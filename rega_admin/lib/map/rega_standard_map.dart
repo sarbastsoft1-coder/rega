@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'mapbox_tiles.dart';
 import 'rega_map_styles.dart';
+import '../rega_i18n.dart';
 
 /// Unified Customer-style Mapbox raster map host (`FlutterMap` + `MapboxTiles`)
 /// used across REGA Customer, Delivery, Vendor, and Admin (Web + Android + iOS).
@@ -205,7 +206,7 @@ class RegaStandardMapState extends State<RegaStandardMap> {
                 Icon(icon, size: 17, color: const Color(0xFF0F172A)),
               const SizedBox(width: 6),
               Text(
-                label,
+                tx(label),
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w900,

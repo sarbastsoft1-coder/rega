@@ -8533,7 +8533,10 @@ class _MainScreenState extends State<MainScreen> {
     if (confirmed != true || !mounted) return;
 
     try {
-      final success = await CustomerApiService.instance.deleteOrder(order.id);
+      final success = await CustomerApiService.instance.deleteOrder(
+        order.id,
+        phone: _userProfile?.phone ?? _phoneCtrl.text.trim(),
+      );
       if (!mounted) return;
       if (success) {
         setState(() {

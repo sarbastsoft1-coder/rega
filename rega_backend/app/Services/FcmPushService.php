@@ -85,12 +85,6 @@ class FcmPushService
      */
     public function sendToUserIds(iterable $userIds, string $title, string $body, array $data = []): int
     {
-        if (! $this->isConfigured()) {
-            Log::debug('FCM skipped: credentials not configured');
-
-            return 0;
-        }
-
         $ids = collect($userIds)
             ->map(fn ($id) => (int) $id)
             ->filter(fn ($id) => $id > 0)
@@ -99,6 +93,17 @@ class FcmPushService
 
         if ($ids->isEmpty()) {
             return 0;
+        }
+
+        $webSent = 0;
+        try {
+            $webSent = app(WebPushService::class)->sendToUserIds($ids, $title, $body, $data);
+        } catch (Throwable $e) {
+            Log::warning('WebPush fan-out failed', ['error' => $e->getMessage()]);
+        }
+
+        if (! $this->isConfigured()) {
+            return $webSent;
         }
 
         $users = User::query()
@@ -128,7 +133,7 @@ class FcmPushService
             }
         }
 
-        return $sent;
+        return $webSent + $sent;
     }
 
     /**

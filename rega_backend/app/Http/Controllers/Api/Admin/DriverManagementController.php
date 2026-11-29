@@ -10,6 +10,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\DriverDispatchService;
 use App\Services\DriverWorkloadService;
+use App\Support\SecurePassword;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -173,7 +174,7 @@ class DriverManagementController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', 'max:30', 'unique:users,phone'],
             'email' => ['nullable', 'email', 'max:150', 'unique:users,email'],
-            'password' => ['nullable', 'string', 'min:6'],
+            'password' => ['nullable', 'string', 'min:8'],
             'driver_code' => ['nullable', 'string', 'max:30', 'unique:driver_profiles,driver_code'],
             'motor_type' => ['required', 'string', 'max:120'],
             'plate_number' => ['required', 'string', 'max:50'],
@@ -197,14 +198,16 @@ class DriverManagementController extends Controller
             'registration_status' => ['nullable', 'string', 'in:pending,verified,rejected'],
         ]);
 
-        $profile = DB::transaction(function () use ($validated, $request) {
+        $generatedPassword = $validated['password'] ?? SecurePassword::generate();
+
+        $profile = DB::transaction(function () use ($validated, $request, $generatedPassword) {
             $phone = preg_replace('/\s+/', '', $validated['phone']);
 
             $user = User::create([
                 'name' => $validated['name'],
                 'phone' => $phone,
                 'email' => $validated['email'] ?? null,
-                'password' => $validated['password'] ?? 'password123',
+                'password' => $generatedPassword,
                 'role' => 'driver',
                 'language' => $validated['language'] ?? 'ku',
                 'is_active' => true,
@@ -280,11 +283,17 @@ class DriverManagementController extends Controller
             return $dp->fresh(['user', 'documents']);
         });
 
-        return response()->json([
+        $payload = [
             'success' => true,
             'message' => 'شۆفێری نوێ بە سەرکەوتوویی تۆمارکرا.',
             'data' => $profile,
-        ], 201);
+        ];
+        if (empty($validated['password'])) {
+            $payload['temporary_password'] = $generatedPassword;
+            $payload['message'] .= ' وشەی نهێنی کاتی تەنها یەکجار نیشان دراوە.';
+        }
+
+        return response()->json($payload, 201);
     }
 
     public function show(DriverProfile $driverProfile): JsonResponse

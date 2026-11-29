@@ -589,6 +589,21 @@ class DriverAppController extends Controller
             'status' => 'open',
         ]);
 
+        try {
+            app(\App\Services\WebPushService::class)->notifyAdmins(
+                "تیکێتی بەپەلە {$ticket->ticket_number}",
+                "{$request->user()->name}: داواکاری هەڵوەشاندنەوە بۆ {$order->order_number}",
+                [
+                    'type' => 'open_tickets',
+                    'tag' => 'urgent-ticket-' . $ticket->id,
+                    'route' => '/support',
+                    'ticket_id' => (string) $ticket->id,
+                ],
+            );
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'داواکاری هەڵوەشاندنەوە نێردرا بۆ بەشی چاودێری REGA.',
@@ -633,6 +648,40 @@ class DriverAppController extends Controller
                 'cash_collected_hand' => (int) $profile->cash_collected_hand,
                 'history' => $history,
             ],
+        ]);
+    }
+
+    public function notifications(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $rows = AppNotification::query()
+            ->where(function ($q) use ($user) {
+                $q->where('user_id', $user->id)
+                    ->orWhere(function ($b) {
+                        $b->whereNull('user_id')
+                            ->whereIn('target_audience', ['drivers', 'all']);
+                    });
+            })
+            ->orderByDesc('created_at')
+            ->limit(40)
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $rows,
+        ]);
+    }
+
+    public function markNotificationsRead(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        AppNotification::query()
+            ->where('user_id', $user->id)
+            ->where('is_read', false)
+            ->update(['is_read' => true]);
+
+        return response()->json([
+            'success' => true,
         ]);
     }
 }

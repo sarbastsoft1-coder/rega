@@ -7,6 +7,7 @@ use App\Models\DriverProfile;
 use App\Models\LiveTelemetrySession;
 use App\Models\Order;
 use App\Services\OrderSettlementService;
+use App\Support\SecurePassword;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -37,71 +38,79 @@ class LiveTelemetryController extends Controller
         ];
     }
 
-    private function resolveOrBootstrapSession(string $ref): LiveTelemetrySession
+    private function findOrderByRef(string $ref): ?Order
     {
-        $session = LiveTelemetrySession::where('order_ref', $ref)->first();
-        if ($session) {
-            return $session;
-        }
-
-        $order = Order::with(['store', 'driver.driverProfile', 'items'])
+        return Order::with(['store', 'driver.driverProfile', 'items'])
             ->where(function ($q) use ($ref) {
                 $q->where('order_number', $ref)
                     ->orWhere('order_number', 'RA-' . $ref)
                     ->when(is_numeric($ref), fn ($sq) => $sq->orWhere('id', (int) $ref));
             })
             ->first();
+    }
 
-        $sLat = (float) ($order?->store?->lat ?? 34.6836);
-        $sLng = (float) ($order?->store?->lng ?? 45.3189);
-        $cLat = (float) ($order?->delivery_lat ?? 34.6912);
-        $cLng = (float) ($order?->delivery_lng ?? 45.3264);
-        $dLat = (float) ($order?->driver_lat ?? $order?->driver?->driverProfile?->current_lat ?? 34.6798);
-        $dLng = (float) ($order?->driver_lng ?? $order?->driver?->driverProfile?->current_lng ?? 45.3145);
+    /**
+     * Only bootstrap from a real DB order — never invent fake PII for unknown refs.
+     */
+    private function resolveOrBootstrapSession(string $ref): ?LiveTelemetrySession
+    {
+        $session = LiveTelemetrySession::where('order_ref', $ref)->first();
+        if ($session) {
+            return $session;
+        }
 
-        $items = $order?->items?->map(fn ($i) => [
+        $order = $this->findOrderByRef($ref);
+        if (! $order) {
+            return null;
+        }
+
+        $sLat = (float) ($order->store?->lat ?? 34.6836);
+        $sLng = (float) ($order->store?->lng ?? 45.3189);
+        $cLat = (float) ($order->delivery_lat ?? $sLat);
+        $cLng = (float) ($order->delivery_lng ?? $sLng);
+        $dLat = (float) ($order->driver_lat ?? $order->driver?->driverProfile?->current_lat ?? $sLat);
+        $dLng = (float) ($order->driver_lng ?? $order->driver?->driverProfile?->current_lng ?? $sLng);
+
+        $items = $order->items?->map(fn ($i) => [
             'name' => $i->product_name,
             'quantity' => $i->quantity,
             'price' => $i->unit_price,
-        ])->values()->all() ?? [
-            ['name' => 'کەبابی کوردی تایبەت (٢ شیش)', 'quantity' => 2, 'price' => 7000],
-            ['name' => 'برنجی کوردی و دۆی خۆماڵی', 'quantity' => 1, 'price' => 4500],
-        ];
+        ])->values()->all() ?? [];
 
         return LiveTelemetrySession::create([
             'order_ref' => $ref,
-            'order_id' => $order?->id,
-            'status' => $order?->status ?? 'preparing',
-            'driver_status' => $order?->driver_status && $order->driver_status !== 'unassigned'
+            'order_id' => $order->id,
+            'status' => $order->status ?? 'preparing',
+            'driver_status' => $order->driver_status && $order->driver_status !== 'unassigned'
                 ? $order->driver_status
                 : 'driver_arriving_pickup',
-            'store_name' => $order?->store?->name_ku ?? 'کەبابخانەی کەلار',
-            'store_address' => $order?->store?->address_ku ?? 'ناو بازاڕی کەلار - شەقامی سیروان',
-            'store_phone' => $order?->store?->phone ?? '07701112233',
+            'store_name' => $order->store?->name_ku ?? 'فرۆشگا',
+            'store_address' => $order->store?->address_ku ?? '',
+            'store_phone' => $order->store?->phone,
             'store_lat' => $sLat,
             'store_lng' => $sLng,
-            'customer_name' => $order?->customer_name ?? 'سەربەست عەلی',
-            'customer_address' => $order?->delivery_address ?? 'گەڕەکی شەهیدان - کۆڵانی ١٤، کەلار',
-            'customer_phone' => $order?->customer_phone ?? '07703001001',
+            'customer_name' => $order->customer_name,
+            'customer_address' => $order->delivery_address,
+            'customer_phone' => $order->customer_phone,
             'customer_lat' => $cLat,
             'customer_lng' => $cLng,
-            'driver_name' => $order?->driver?->name ?? 'کاروان محەمەد',
-            'driver_phone' => $order?->driver?->phone ?? '07702001001',
-            'vehicle_label' => $order?->driver?->driverProfile
+            'driver_name' => $order->driver?->name ?? 'چاوەڕێی شۆفێر',
+            'driver_phone' => $order->driver?->phone ?? '',
+            'vehicle_label' => $order->driver?->driverProfile
                 ? ($order->driver->driverProfile->motor_type . ' • ' . $order->driver->driverProfile->plate_number)
-                : 'Honda PCX 150 • KLR-402',
+                : '',
             'driver_lat' => $dLat,
             'driver_lng' => $dLng,
-            'driver_heading' => (float) ($order?->driver_heading ?? 42.0),
-            'driver_speed_kmh' => (float) ($order?->driver_speed_kmh ?? 31.5),
-            'eta_seconds' => (int) ($order?->eta_seconds ?? 150),
-            'distance_remaining_meters' => (int) ($order?->distance_remaining_meters ?? 1380),
-            'progress_permille' => $order?->status === 'delivered' ? 1000 : 80,
-            'delivery_pin' => $order?->delivery_pin ?? '4821',
-            'handover_pin' => $order?->handover_pin ?? '1934',
-            'total_amount' => (int) ($order?->total_amount ?? 18500),
-            'delivery_fee' => (int) ($order?->delivery_fee ?? 1500),
-            'driver_tip' => (int) ($order?->driver_tip ?? 500),
+            'driver_heading' => (float) ($order->driver_heading ?? 0),
+            'driver_speed_kmh' => (float) ($order->driver_speed_kmh ?? 0),
+            'eta_seconds' => (int) ($order->eta_seconds ?? 0),
+            'distance_remaining_meters' => (int) ($order->distance_remaining_meters ?? 0),
+            'progress_permille' => $order->status === 'delivered' ? 1000 : 0,
+            'delivery_pin' => $order->delivery_pin ?? '0000',
+            'handover_pin' => $order->handover_pin ?? '0000',
+            'total_amount' => (int) ($order->total_amount ?? 0),
+            'delivery_fee' => (int) ($order->delivery_fee ?? 0),
+            'driver_tip' => (int) ($order->driver_tip ?? 0),
             'items_json' => $items,
             'route_polyline' => $this->buildKalarWaypoints($dLat, $dLng, $sLat, $sLng, $cLat, $cLng),
         ]);
@@ -129,43 +138,75 @@ class LiveTelemetryController extends Controller
         ]);
 
         $ref = $this->normalizeRef($validated['order_ref']);
-        $sLat = (float) ($validated['store_lat'] ?? 34.6836);
-        $sLng = (float) ($validated['store_lng'] ?? 45.3189);
-        $cLat = (float) ($validated['customer_lat'] ?? 34.6912);
-        $cLng = (float) ($validated['customer_lng'] ?? 45.3264);
-        $dLat = $sLat - 0.0042;
-        $dLng = $sLng - 0.0048;
+        $order = $this->findOrderByRef($ref);
+        if (! $order) {
+            return response()->json([
+                'success' => false,
+                'message' => 'داواکاری نەدۆزرایەوە — تەنها داواکارییە ڕاستەقینەکان تۆمار دەکرێن.',
+            ], 404);
+        }
+
+        // Ownership: delivery PIN match OR customer phone match OR authenticated owner/admin.
+        $authUser = $request->user('sanctum');
+        $pinOk = ! empty($validated['delivery_pin'])
+            && hash_equals((string) $order->delivery_pin, (string) $validated['delivery_pin']);
+        $phone = SecurePassword::normalizePhone($validated['customer_phone'] ?? '');
+        $phoneOk = $phone !== ''
+            && SecurePassword::normalizePhone($order->customer_phone) === $phone;
+        $authOk = $authUser && (
+            $authUser->isAdmin()
+            || (int) $authUser->id === (int) $order->customer_id
+        );
+
+        if (! $pinOk && ! $phoneOk && ! $authOk) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ڕێگەپێدان نییە — PIN یان ژمارەی کڕیار پێویستە.',
+            ], 403);
+        }
+
+        $sLat = (float) ($validated['store_lat'] ?? $order->store?->lat ?? 34.6836);
+        $sLng = (float) ($validated['store_lng'] ?? $order->store?->lng ?? 45.3189);
+        $cLat = (float) ($validated['customer_lat'] ?? $order->delivery_lat ?? $sLat);
+        $cLng = (float) ($validated['customer_lng'] ?? $order->delivery_lng ?? $sLng);
+        $dLat = (float) ($order->driver_lat ?? $order->driver?->driverProfile?->current_lat ?? $sLat);
+        $dLng = (float) ($order->driver_lng ?? $order->driver?->driverProfile?->current_lng ?? $sLng);
 
         $session = LiveTelemetrySession::updateOrCreate(
             ['order_ref' => $ref],
             [
-                'status' => 'preparing',
-                'driver_status' => 'driver_arriving_pickup',
-                'store_name' => $validated['store_name'] ?? 'کەبابخانەی کەلار',
-                'store_address' => $validated['store_address'] ?? 'ناو بازاڕی کەلار - شەقامی سیروان',
-                'store_phone' => $validated['store_phone'] ?? '07701112233',
+                'order_id' => $order->id,
+                'status' => $order->status ?? 'preparing',
+                'driver_status' => $order->driver_status && $order->driver_status !== 'unassigned'
+                    ? $order->driver_status
+                    : 'driver_arriving_pickup',
+                'store_name' => $validated['store_name'] ?? $order->store?->name_ku,
+                'store_address' => $validated['store_address'] ?? $order->store?->address_ku,
+                'store_phone' => $validated['store_phone'] ?? $order->store?->phone,
                 'store_lat' => $sLat,
                 'store_lng' => $sLng,
-                'customer_name' => $validated['customer_name'] ?? 'سەربەست عەلی',
-                'customer_address' => $validated['customer_address'] ?? 'گەڕەکی شەهیدان - کۆڵانی ١٤، کەلار',
-                'customer_phone' => $validated['customer_phone'] ?? '07703001001',
+                'customer_name' => $validated['customer_name'] ?? $order->customer_name,
+                'customer_address' => $validated['customer_address'] ?? $order->delivery_address,
+                'customer_phone' => $order->customer_phone,
                 'customer_lat' => $cLat,
                 'customer_lng' => $cLng,
-                'driver_name' => 'کاروان محەمەد',
-                'driver_phone' => '07702001001',
-                'vehicle_label' => 'Honda PCX 150 • KLR-402',
+                'driver_name' => $order->driver?->name ?? 'چاوەڕێی شۆفێر',
+                'driver_phone' => $order->driver?->phone ?? '',
+                'vehicle_label' => $order->driver?->driverProfile
+                    ? ($order->driver->driverProfile->motor_type . ' • ' . $order->driver->driverProfile->plate_number)
+                    : '',
                 'driver_lat' => $dLat,
                 'driver_lng' => $dLng,
-                'driver_heading' => 44.0,
-                'driver_speed_kmh' => 33.0,
-                'eta_seconds' => 140,
-                'distance_remaining_meters' => 1420,
-                'progress_permille' => 0,
-                'delivery_pin' => $validated['delivery_pin'] ?? '4821',
-                'total_amount' => (int) ($validated['total_amount'] ?? 18500),
-                'delivery_fee' => (int) ($validated['delivery_fee'] ?? 1500),
-                'driver_tip' => (int) ($validated['driver_tip'] ?? 500),
-                'items_json' => $validated['items'] ?? [],
+                'delivery_pin' => $order->delivery_pin ?? '0000',
+                'handover_pin' => $order->handover_pin ?? '0000',
+                'total_amount' => (int) ($validated['total_amount'] ?? $order->total_amount ?? 0),
+                'delivery_fee' => (int) ($validated['delivery_fee'] ?? $order->delivery_fee ?? 0),
+                'driver_tip' => (int) ($validated['driver_tip'] ?? $order->driver_tip ?? 0),
+                'items_json' => $validated['items'] ?? $order->items?->map(fn ($i) => [
+                    'name' => $i->product_name,
+                    'quantity' => $i->quantity,
+                    'price' => $i->unit_price,
+                ])->values()->all() ?? [],
                 'route_polyline' => $this->buildKalarWaypoints($dLat, $dLng, $sLat, $sLng, $cLat, $cLng),
             ]
         );
@@ -184,7 +225,20 @@ class LiveTelemetryController extends Controller
 
         if (! $session) {
             $activeOrder = Order::whereNotIn('status', ['delivered', 'cancelled', 'rejected'])->latest()->first();
-            $session = $this->resolveOrBootstrapSession($activeOrder?->order_number ?? '10245');
+            if (! $activeOrder) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'هیچ داواکارییەکی چالاک نییە.',
+                ], 404);
+            }
+            $session = $this->resolveOrBootstrapSession($activeOrder->order_number);
+        }
+
+        if (! $session) {
+            return response()->json([
+                'success' => false,
+                'message' => 'هیچ داواکارییەکی چالاک نییە.',
+            ], 404);
         }
 
         return response()->json([
@@ -198,10 +252,17 @@ class LiveTelemetryController extends Controller
         $ref = $this->normalizeRef($orderRef);
         $session = $this->resolveOrBootstrapSession($ref);
 
+        if (! $session) {
+            return response()->json([
+                'success' => false,
+                'message' => 'داواکاری / سێشنی شوێن نەدۆزرایەوە.',
+            ], 404);
+        }
+
         // Prefer freshest GPS from linked order / driver profile when captain tick is stale.
         $this->hydrateDriverPositionFromOrder($session);
 
-        // Real orders never auto-progress; only advance if simulated demo without a real database order
+        // Real orders never auto-progress; only advance orphan sessions without a DB order.
         $driverActivelyPinging = $session->driver_pinged_at && $session->driver_pinged_at->diffInSeconds(now()) <= 4;
 
         if ($request->boolean('auto_progress') && ! $session->order_id && ! $driverActivelyPinging && ! in_array($session->status, ['delivered', 'cancelled'], true)) {
@@ -261,6 +322,12 @@ class LiveTelemetryController extends Controller
     {
         $ref = $this->normalizeRef($orderRef);
         $session = $this->resolveOrBootstrapSession($ref);
+        if (! $session) {
+            return response()->json([
+                'success' => false,
+                'message' => 'داواکاری / سێشنی شوێن نەدۆزرایەوە.',
+            ], 404);
+        }
 
         if ($session->order_id) {
             $order = Order::find($session->order_id);
@@ -343,6 +410,12 @@ class LiveTelemetryController extends Controller
 
         $ref = $this->normalizeRef($orderRef);
         $session = $this->resolveOrBootstrapSession($ref);
+        if (! $session) {
+            return response()->json([
+                'success' => false,
+                'message' => 'داواکاری / سێشنی شوێن نەدۆزرایەوە.',
+            ], 404);
+        }
         $user = $request->user();
 
         $expectedPin = (string) ($session->delivery_pin ?? '');
@@ -538,13 +611,13 @@ class LiveTelemetryController extends Controller
             'customer' => [
                 'name' => $s->customer_name,
                 'address' => $s->customer_address,
-                'phone' => $s->customer_phone,
+                'phone' => $publicSafe ? $this->maskPhone($s->customer_phone) : $s->customer_phone,
                 'lat' => $s->customer_lat,
                 'lng' => $s->customer_lng,
             ],
             'driver' => [
                 'name' => $s->driver_name,
-                'phone' => $s->driver_phone,
+                'phone' => $publicSafe ? $this->maskPhone($s->driver_phone) : $s->driver_phone,
                 'vehicle_label' => $s->vehicle_label,
                 'lat' => $s->driver_lat,
                 'lng' => $s->driver_lng,
@@ -567,5 +640,15 @@ class LiveTelemetryController extends Controller
         }
 
         return $payload;
+    }
+
+    private function maskPhone(?string $phone): ?string
+    {
+        $clean = SecurePassword::normalizePhone($phone);
+        if ($clean === '' || strlen($clean) < 7) {
+            return null;
+        }
+
+        return substr($clean, 0, 3) . str_repeat('*', max(0, strlen($clean) - 5)) . substr($clean, -2);
     }
 }

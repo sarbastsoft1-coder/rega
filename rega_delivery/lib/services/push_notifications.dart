@@ -10,6 +10,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../driver_api_service.dart';
 import '../firebase_options.dart';
+import 'web_push_bridge.dart';
 
 /// Payload shown on the 3s in-app banner / system tray.
 class PushBannerPayload {
@@ -44,6 +45,8 @@ class PushNotifications {
 
   bool _ready = false;
   bool get isReady => _ready;
+  bool _webSubscribed = false;
+  bool get isWebSubscribed => _webSubscribed;
 
   StreamSubscription<RemoteMessage>? _onMessageSub;
   StreamSubscription<RemoteMessage>? _onOpenedSub;
@@ -53,7 +56,33 @@ class PushNotifications {
   void Function(PushBannerPayload payload)? onForegroundMessage;
 
   Future<void> init() async {
-    if (kIsWeb || _ready) return;
+    if (_ready) return;
+    if (kIsWeb) {
+      WebPushBridge.setMessageListener((msg) {
+        final type = msg['type']?.toString();
+        final raw = msg['payload'] is Map
+            ? Map<String, dynamic>.from(msg['payload'] as Map)
+            : const <String, dynamic>{};
+        final data = raw['data'] is Map
+            ? Map<String, dynamic>.from(raw['data'] as Map)
+            : const <String, dynamic>{};
+        final payload = PushBannerPayload(
+          title: (raw['title'] ?? data['title_ku'] ?? 'REGA Delivery').toString(),
+          body: (raw['body'] ?? data['body_ku'] ?? '').toString(),
+          data: data,
+        );
+        if (type == 'REGA_PUSH_RECEIVED') {
+          showInAppBanner(payload);
+          onForegroundMessage?.call(payload);
+        } else if (type == 'REGA_PUSH_CLICKED') {
+          onNotificationOpened?.call(payload);
+        }
+      });
+      final existing = await WebPushBridge.getExistingSubscription();
+      _webSubscribed = existing != null;
+      _ready = true;
+      return;
+    }
 
     try {
       await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -120,10 +149,33 @@ class PushNotifications {
     _ready = true;
   }
 
-  Future<bool> requestPermissionAndSync() async {
-    if (kIsWeb) return false;
+  Future<bool> requestPermissionAndSync({bool promptUser = true}) async {
     if (!_ready) await init();
     if (!_ready) return false;
+    if (kIsWeb) {
+      try {
+        final existing = await WebPushBridge.getExistingSubscription();
+        if (existing != null) {
+          final ok = await DriverApiService.instance.subscribeWebPush(existing);
+          _webSubscribed = ok;
+          return ok;
+        }
+        if (!WebPushBridge.isSupported) return false;
+        if (!promptUser && WebPushBridge.permission != 'granted') return false;
+        final vapid = await DriverApiService.instance.getWebPushVapidKey();
+        if (vapid == null || vapid.isEmpty) return false;
+        final res = await WebPushBridge.subscribe(vapid, promptUser: promptUser);
+        if (res.ok && res.subscription != null) {
+          final ok = await DriverApiService.instance.subscribeWebPush(res.subscription!);
+          _webSubscribed = ok;
+          return ok;
+        }
+        return false;
+      } catch (e) {
+        debugPrint('REGA driver web push failed: $e');
+        return false;
+      }
+    }
 
     try {
       final settings = await FirebaseMessaging.instance.requestPermission(
@@ -144,7 +196,11 @@ class PushNotifications {
   }
 
   Future<void> syncTokenToBackend() async {
-    if (!_ready || kIsWeb) return;
+    if (!_ready) return;
+    if (kIsWeb) {
+      await requestPermissionAndSync(promptUser: false);
+      return;
+    }
     try {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null && token.isNotEmpty) {

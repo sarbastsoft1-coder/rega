@@ -219,7 +219,7 @@ class RegaI18n {
         }
         pattern.write(RegExp.escape(k.substring(last)));
         pattern.write(r'$');
-        list.add(_Template(RegExp(pattern.toString()), names, v));
+        list.add(_Template(RegExp(pattern.toString(), dotAll: true), names, v));
       });
       list.sort((a, b) => b.re.pattern.length.compareTo(a.re.pattern.length));
       return list;

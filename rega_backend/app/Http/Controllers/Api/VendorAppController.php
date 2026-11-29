@@ -521,7 +521,36 @@ class VendorAppController extends Controller
 
         // Auto-assign nearest eligible driver (online + verified + fresh GPS). Fail closed.
         $dispatch = $dispatchService->autoAssignNearestDriver($order->fresh(), $request->user());
-        $order = $order->fresh(['items', 'driver.driverProfile']);
+        $order = $order->fresh(['items', 'driver.driverProfile', 'store']);
+
+        if (! $dispatch['success']) {
+            try {
+                $driverUserIds = User::query()
+                    ->where('role', 'driver')
+                    ->where('is_active', true)
+                    ->whereHas('driverProfile', fn ($q) => $q->where('is_verified', true))
+                    ->pluck('id')
+                    ->all();
+
+                if (! empty($driverUserIds)) {
+                    $storeName = $order->store?->name_ku ?? 'فرۆشگا';
+                    app(\App\Services\FcmPushService::class)->sendToUserIds(
+                        $driverUserIds,
+                        "داواکاری ئامادەیە {$order->order_number}",
+                        "داواکاری لە {$storeName} ئامادەیە بۆ وەرگرتن — ئەپەکە بکەرەوە بۆ قبوڵکردن.",
+                        [
+                            'type' => 'order',
+                            'tag' => 'ready-order-' . $order->order_number,
+                            'route' => '/',
+                            'order_number' => (string) $order->order_number,
+                            'order_id' => (string) $order->id,
+                        ],
+                    );
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         if ($order->customer_id) {
             $bodyKu = $dispatch['success']

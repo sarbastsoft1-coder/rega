@@ -21,6 +21,7 @@ use App\Models\Store;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Support\PublicMedia;
+use App\Support\SecurePassword;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -498,15 +499,18 @@ class PublicAndCustomerController extends Controller
 
         $authUser = $request->user('sanctum');
         if (! $authUser) {
-            $phone = preg_replace('/\s+/', '', $validated['customer_phone'] ?? '07703001001');
-            if ($phone === '') {
-                $phone = '07703001001';
+            $phone = SecurePassword::normalizePhone($validated['customer_phone'] ?? '');
+            if ($phone === '' || strlen($phone) < 10) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'ژمارەی مۆبایل پێویستە بۆ داواکاری میوان.',
+                ], 422);
             }
             $authUser = User::firstOrCreate(
                 ['phone' => $phone],
                 [
-                    'name' => $validated['customer_name'] ?? 'سەربەست عەلی',
-                    'password' => 'password123',
+                    'name' => $validated['customer_name'] ?? 'کڕیاری میوان',
+                    'password' => SecurePassword::generate(),
                     'role' => 'customer',
                     'language' => 'ku',
                     'is_active' => true,
@@ -763,7 +767,21 @@ class PublicAndCustomerController extends Controller
     public function publicCustomerOrders(Request $request): JsonResponse
     {
         $authUser = $request->user('sanctum');
-        $phone = preg_replace('/\s+/', '', (string) $request->string('phone', ''));
+        $phone = SecurePassword::normalizePhone((string) $request->string('phone', ''));
+
+        if (! $authUser && $phone === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'تۆکن یان ژمارەی مۆبایل پێویستە بۆ بینینی داواکارییەکان.',
+            ], 401);
+        }
+
+        if ($phone !== '' && strlen($phone) < 10) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ژمارەی مۆبایل دروست نییە.',
+            ], 422);
+        }
 
         $query = Order::query()
             ->with([
@@ -781,12 +799,13 @@ class PublicAndCustomerController extends Controller
         if ($authUser) {
             $query->where('customer_id', $authUser->id);
             $directQuery->where('user_id', $authUser->id);
-        } elseif ($phone !== '') {
-            $query->where('customer_phone', 'ILIKE', "%{$phone}%");
-            $directQuery->where('description', 'ILIKE', "%{$phone}%");
         } else {
-            $query->limit(15);
-            $directQuery->limit(10);
+            // Exact phone match only — never return recent orders for empty/partial queries.
+            $query->where('customer_phone', $phone);
+            $directQuery->where(function ($q) use ($phone) {
+                $q->where('description', 'LIKE', "%{$phone}%")
+                    ->orWhere('subject', 'LIKE', "%{$phone}%");
+            });
         }
 
         $orders = $query->limit(30)->get();
@@ -851,6 +870,14 @@ class PublicAndCustomerController extends Controller
     protected function performDeleteOrder(Request $request, string $id): JsonResponse
     {
         $user = $request->user('sanctum') ?? $request->user();
+        $phone = SecurePassword::normalizePhone((string) $request->string('phone', $request->input('phone', '')));
+
+        if (! $user && $phone === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'تۆکن یان ژمارەی مۆبایل پێویستە بۆ سڕینەوەی داواکاری.',
+            ], 401);
+        }
 
         // 1. Check if it's a Direct Request Support Ticket (starts with DR- or is ticket number)
         $ticket = null;
@@ -861,7 +888,15 @@ class PublicAndCustomerController extends Controller
         }
 
         if ($ticket) {
-            if ($user && $ticket->user_id && $ticket->user_id !== $user->id && ! $user->isAdmin()) {
+            $ownsTicket = $user && (
+                $user->isAdmin()
+                || ((int) $ticket->user_id === (int) $user->id)
+            );
+            $phoneOwnsTicket = $phone !== '' && (
+                str_contains((string) $ticket->description, $phone)
+                || str_contains((string) $ticket->subject, $phone)
+            );
+            if (! $ownsTicket && ! $phoneOwnsTicket) {
                 return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
             }
             $ticket->delete();
@@ -887,7 +922,13 @@ class PublicAndCustomerController extends Controller
             return response()->json(['success' => false, 'message' => 'داواکاری نەدۆزرایەوە.'], 404);
         }
 
-        if ($user && $order->customer_id && $order->customer_id !== $user->id && ! $user->isAdmin()) {
+        $ownsOrder = $user && (
+            $user->isAdmin()
+            || ((int) $order->customer_id === (int) $user->id)
+        );
+        $phoneOwnsOrder = $phone !== ''
+            && SecurePassword::normalizePhone($order->customer_phone) === $phone;
+        if (! $ownsOrder && ! $phoneOwnsOrder) {
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
@@ -1248,6 +1289,21 @@ class PublicAndCustomerController extends Controller
             'status' => 'open',
         ]);
 
+        try {
+            app(\App\Services\WebPushService::class)->notifyAdmins(
+                "داواکاری ڕاستەوخۆ {$ticket->ticket_number}",
+                "{$user->name}: {$validated['subject']}",
+                [
+                    'type' => 'direct_requests',
+                    'tag' => 'direct-request',
+                    'route' => '/customers',
+                    'ticket_id' => (string) $ticket->id,
+                ],
+            );
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'داواکارییەکەت بە سەرکەوتوویی نێردرا.',
@@ -1268,13 +1324,35 @@ class PublicAndCustomerController extends Controller
                 ? $order->store
                 : Store::query()->select(['id', 'owner_id', 'name_ku'])->find($order->store_id);
 
+            $orderNumber = (string) $order->order_number;
+            $customerName = trim((string) ($order->customer_name ?? ''));
+            $storeName = trim((string) ($store?->name_ku ?? 'فرۆشگا'));
+
+            // Push alert to all admins (even when admin panel is closed on mobile)
+            try {
+                $adminBody = $customerName !== ''
+                    ? "{$customerName} داواکاری نوێی نارد بۆ {$storeName}"
+                    : "داواکاری نوێ تۆمارکرا بۆ {$storeName}";
+                app(\App\Services\WebPushService::class)->notifyAdmins(
+                    "داواکاری نوێ {$orderNumber}",
+                    $adminBody,
+                    [
+                        'type' => 'pending_orders',
+                        'tag' => 'admin-order-' . $orderNumber,
+                        'route' => '/order-intake',
+                        'order_number' => $orderNumber,
+                        'order_id' => (string) $order->id,
+                    ],
+                );
+            } catch (\Throwable $e) {
+                report($e);
+            }
+
             $ownerId = (int) ($store?->owner_id ?? 0);
             if ($ownerId <= 0) {
                 return;
             }
 
-            $orderNumber = (string) $order->order_number;
-            $customerName = trim((string) ($order->customer_name ?? ''));
             $bodyKu = $customerName !== ''
                 ? "{$customerName} داواکاری نوێی نارد — تکایە قبوڵی بکە"
                 : 'کڕیار داواکاری نوێی نارد — تکایە قبوڵی بکە';

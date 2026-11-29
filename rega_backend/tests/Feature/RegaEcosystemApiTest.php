@@ -8,6 +8,7 @@ use App\Models\Store;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class RegaEcosystemApiTest extends TestCase
@@ -17,6 +18,7 @@ class RegaEcosystemApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Cache::flush(); // reset named rate-limiter counters between tests
         // Infrastructure + optional fake marketplace data for API coverage.
         $this->seed(DatabaseSeeder::class);
         $this->seed(DemoDataSeeder::class);
@@ -366,42 +368,101 @@ class RegaEcosystemApiTest extends TestCase
 
     public function test_second_by_second_live_telemetry_sync_and_pin_delivery(): void
     {
-        // 1. Customer registers live order tracking session in Kalar
-        $reg = $this->postJson('/api/v1/live-telemetry/register', [
-            'order_ref' => 'RA-99001',
-            'store_name' => 'چێشتخانەی دیوان',
+        $store = Store::with('products')->firstOrFail();
+        $product = $store->products->firstOrFail();
+
+        // 1. Place a real order first — telemetry register must not invent fake sessions
+        $placed = $this->postJson('/api/v1/public/orders', [
+            'store_id' => $store->id,
+            'customer_name' => 'ئاراس ڕەحمان',
+            'customer_phone' => '07703331122',
+            'delivery_address' => 'گەڕەکی زانکۆ - کۆڵانی ١٢',
+            'delivery_lat' => 34.6918,
+            'delivery_lng' => 45.3270,
+            'items' => [
+                ['product_id' => $product->id, 'quantity' => 1],
+            ],
+        ])->assertCreated();
+
+        $orderRef = $placed->json('data.order_number');
+        $deliveryPin = $placed->json('data.delivery_pin');
+        $this->assertNotEmpty($orderRef);
+        $this->assertNotEmpty($deliveryPin);
+
+        // Fake / unknown refs are rejected
+        $this->postJson('/api/v1/live-telemetry/register', [
+            'order_ref' => 'RA-FAKE-999',
+            'delivery_pin' => '1234',
+        ])->assertNotFound();
+
+        // Register requires ownership proof (PIN)
+        $this->postJson('/api/v1/live-telemetry/register', [
+            'order_ref' => $orderRef,
+            'store_name' => $store->name_ku,
             'store_lat' => 34.6836,
             'store_lng' => 45.3189,
             'customer_name' => 'ئاراس ڕەحمان',
             'customer_address' => 'گەڕەکی زانکۆ - کۆڵانی ١٢',
             'customer_lat' => 34.6918,
             'customer_lng' => 45.3270,
-            'delivery_pin' => '7392',
+            'delivery_pin' => '0000',
+        ])->assertForbidden();
+
+        $reg = $this->postJson('/api/v1/live-telemetry/register', [
+            'order_ref' => $orderRef,
+            'store_name' => $store->name_ku,
+            'store_lat' => 34.6836,
+            'store_lng' => 45.3189,
+            'customer_name' => 'ئاراس ڕەحمان',
+            'customer_address' => 'گەڕەکی زانکۆ - کۆڵانی ١٢',
+            'customer_lat' => 34.6918,
+            'customer_lng' => 45.3270,
+            'delivery_pin' => $deliveryPin,
             'total_amount' => 21000,
         ])->assertCreated();
 
-        $this->assertEquals('RA-99001', $reg->json('data.order_ref'));
+        $this->assertEquals($orderRef, $reg->json('data.order_ref'));
         // Public payloads must not leak delivery_pin
         $this->assertNull($reg->json('data.delivery_pin'));
 
-        $driverToken = $this->postJson('/api/v1/auth/login', [
+        $driverLogin = $this->postJson('/api/v1/auth/login', [
             'phone' => '07501234567',
             'password' => 'password123',
             'role_filter' => 'driver',
-        ])->json('data.token');
+        ])->assertOk();
+        $driverToken = $driverLogin->json('data.token');
+        $this->assertNotEmpty($driverToken);
+
+        $adminLogin = $this->postJson('/api/v1/auth/login', [
+            'email' => 'admin@rega.iq',
+            'password' => 'password123',
+        ])->assertOk();
+        $adminToken = $adminLogin->json('data.token');
+        $this->assertNotEmpty($adminToken);
+
+        $orderId = $placed->json('data.id');
+        $driverUserId = DriverProfile::where('driver_code', 'RA-884')->value('user_id')
+            ?? DriverProfile::firstOrFail()->user_id;
+
+        $this->asBearer($adminToken)->postJson("/api/v1/admin/orders/{$orderId}/assign-driver", [
+            'driver_id' => $driverUserId,
+        ])->assertOk();
 
         // Unauthenticated push must be rejected
-        $this->asGuest()->postJson('/api/v1/live-telemetry/RA-99001', [
+        $this->asGuest()->postJson('/api/v1/live-telemetry/' . $orderRef, [
             'driver_lat' => 34.6875,
             'driver_lng' => 45.3228,
         ])->assertUnauthorized();
 
-        // 2. Driver pushes authenticated telemetry ticks (GPS only — status not client-spoofable)
-        $this->getJson('/api/v1/live-telemetry/latest-active')
+        // latest-active is admin-only (no public fleet leak)
+        $this->asGuest()->getJson('/api/v1/live-telemetry/latest-active')
+            ->assertNotFound();
+        $this->asBearer($adminToken)->getJson('/api/v1/admin/live-telemetry/latest-active')
             ->assertOk()
-            ->assertJsonPath('data.order_ref', 'RA-99001');
+            ->assertJsonPath('data.order_ref', $orderRef);
 
-        $this->asBearer($driverToken)->postJson('/api/v1/live-telemetry/RA-99001', [
+        // 2. Driver pushes authenticated telemetry ticks (GPS only — status not client-spoofable)
+        $this->asBearer($driverToken)->postJson('/api/v1/live-telemetry/' . $orderRef, [
             'driver_lat' => 34.6875,
             'driver_lng' => 45.3228,
             'driver_heading' => 48.5,
@@ -412,7 +473,7 @@ class RegaEcosystemApiTest extends TestCase
         ])->assertOk();
 
         // 3. Customer app polls and receives GPS without PIN leak
-        $poll = $this->getJson('/api/v1/live-telemetry/RA-99001')
+        $poll = $this->getJson('/api/v1/live-telemetry/' . $orderRef)
             ->assertOk()
             ->assertJsonPath('data.eta_seconds', 64)
             ->assertJsonPath('data.distance_remaining_meters', 540)
@@ -421,21 +482,34 @@ class RegaEcosystemApiTest extends TestCase
         $this->assertEqualsWithDelta(34.6875, $poll->json('data.driver.lat'), 0.0001);
         $this->assertNull($poll->json('data.delivery_pin'));
 
-        // 4. Unauth / wrong PIN rejected; correct PIN completes (demo session, no wallet order)
-        $this->asGuest()->postJson('/api/v1/live-telemetry/RA-99001/verify-pin', [
-            'delivery_pin' => '7392',
+        // 4. Unauth / wrong PIN rejected; correct PIN completes delivery
+        $this->asGuest()->postJson('/api/v1/live-telemetry/' . $orderRef . '/verify-pin', [
+            'delivery_pin' => $deliveryPin,
         ])->assertUnauthorized();
 
-        $this->asBearer($driverToken)->postJson('/api/v1/live-telemetry/RA-99001/verify-pin', [
+        $this->asBearer($driverToken)->postJson('/api/v1/live-telemetry/' . $orderRef . '/verify-pin', [
             'delivery_pin' => '0000',
         ])->assertStatus(422);
 
-        $this->asBearer($driverToken)->postJson('/api/v1/live-telemetry/RA-99001/verify-pin', [
-            'delivery_pin' => '7392',
+        $this->asBearer($driverToken)->postJson('/api/v1/live-telemetry/' . $orderRef . '/verify-pin', [
+            'delivery_pin' => $deliveryPin,
         ])
             ->assertOk()
             ->assertJsonPath('data.status', 'delivered')
             ->assertJsonPath('data.eta_seconds', 0);
+    }
+
+    public function test_public_customer_orders_require_phone_or_token(): void
+    {
+        $this->getJson('/api/v1/public/customer-orders')
+            ->assertUnauthorized();
+
+        $this->getJson('/api/v1/public/customer-orders?phone=077')
+            ->assertStatus(422);
+
+        $this->getJson('/api/v1/public/customer-orders?phone=07703331122')
+            ->assertOk()
+            ->assertJsonPath('success', true);
     }
 
     public function test_three_admin_ecosystem_parts_and_public_customer_order_sync(): void

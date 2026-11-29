@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../core/services/admin_push_notifications.dart';
 import '../screens/admin_shell.dart';
 import '../screens/login_screen.dart';
 import '../state/admin_app_notifier.dart';
@@ -45,6 +46,8 @@ GoRouter createAdminRouter({required Listenable refreshListenable}) {
             onLangChanged: app.setLang,
             onLoggedIn: (user) {
               app.setUser(user);
+              // ignore: discarded_futures
+              AdminPushNotifications.instance.requestPermissionAndSync(promptUser: true);
               context.go('/dashboard');
             },
           );

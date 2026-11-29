@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\LiveTelemetryController;
 use App\Http\Controllers\Api\PublicAndCustomerController;
 use App\Http\Controllers\Api\MediaController;
 use App\Http\Controllers\Api\VendorAppController;
+use App\Http\Controllers\Api\WebPushController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -56,17 +57,22 @@ Route::prefix('v1')->group(function () {
         Route::get('/search', [PublicAndCustomerController::class, 'search']);
         Route::get('/notifications', [PublicAndCustomerController::class, 'notifications']);
         Route::post('/coupons/validate', [PublicAndCustomerController::class, 'validateCoupon']);
-        Route::post('/orders', [PublicAndCustomerController::class, 'publicPlaceOrder']);
-        Route::get('/customer-orders', [PublicAndCustomerController::class, 'publicCustomerOrders']);
-        Route::delete('/customer-orders/{id}', [PublicAndCustomerController::class, 'publicDeleteCustomerOrder']);
+        Route::post('/orders', [PublicAndCustomerController::class, 'publicPlaceOrder'])
+            ->middleware('throttle:public-orders');
+        Route::get('/customer-orders', [PublicAndCustomerController::class, 'publicCustomerOrders'])
+            ->middleware('throttle:public-customer-orders');
+        Route::delete('/customer-orders/{id}', [PublicAndCustomerController::class, 'publicDeleteCustomerOrder'])
+            ->middleware('throttle:public-orders');
     });
 
     // --- Real-Time Live GPS Telemetry & Route Sync ---
-    // Public read/register for customer tracker maps. Writes & settlement require auth.
+    // Public show/register are ownership-gated (real order + PIN/phone). Writes require auth.
+    // latest-active is admin-only (leaks active fleet otherwise).
     Route::prefix('live-telemetry')->group(function () {
-        Route::post('/register', [LiveTelemetryController::class, 'registerOrder']);
-        Route::get('/latest-active', [LiveTelemetryController::class, 'latestActive']);
-        Route::get('/{orderRef}', [LiveTelemetryController::class, 'show']);
+        Route::post('/register', [LiveTelemetryController::class, 'registerOrder'])
+            ->middleware('throttle:live-telemetry-register');
+        Route::get('/{orderRef}', [LiveTelemetryController::class, 'show'])
+            ->middleware('throttle:live-telemetry-show');
 
         Route::middleware(['auth:sanctum', 'role:driver,super_admin,admin'])->group(function () {
             Route::post('/{orderRef}', [LiveTelemetryController::class, 'pushTick']);
@@ -74,16 +80,28 @@ Route::prefix('v1')->group(function () {
         });
     });
 
+    // --- Web Push (VAPID lock-screen push for closed mobile/desktop PWAs & browsers) ---
+    Route::prefix('web-push')->group(function () {
+        Route::get('/vapid-public-key', [WebPushController::class, 'vapidPublicKey']);
+
+        Route::middleware(['auth:sanctum', 'active'])->group(function () {
+            Route::get('/status', [WebPushController::class, 'status']);
+            Route::post('/subscribe', [WebPushController::class, 'subscribe']);
+            Route::post('/unsubscribe', [WebPushController::class, 'unsubscribe']);
+            Route::post('/test', [WebPushController::class, 'sendTest']);
+        });
+    });
+
     // --- Authentication (All Apps) ---
     Route::prefix('auth')->group(function () {
         Route::post('/login', [AuthController::class, 'login'])
-            ->middleware('throttle:5,1');
+            ->middleware('throttle:auth-login');
         Route::post('/register', [AuthController::class, 'register'])
-            ->middleware('throttle:5,1');
+            ->middleware('throttle:auth-register');
         Route::post('/password-reset/request-otp', [AuthController::class, 'requestPasswordResetOtp'])
-            ->middleware('throttle:3,1');
+            ->middleware('throttle:auth-otp');
         Route::post('/password-reset/confirm', [AuthController::class, 'resetPasswordWithOtp'])
-            ->middleware('throttle:5,1');
+            ->middleware('throttle:auth-login');
 
         Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
@@ -151,6 +169,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/orders/available', [DriverAppController::class, 'availableOrders']);
         Route::get('/orders', [DriverAppController::class, 'ordersHistory']);
         Route::get('/earnings', [DriverAppController::class, 'earnings']);
+        Route::get('/notifications', [DriverAppController::class, 'notifications']);
+        Route::post('/notifications/mark-read', [DriverAppController::class, 'markNotificationsRead']);
 
         // Mutations support Idempotency-Key replay under flaky networks.
         Route::middleware('idempotency')->group(function () {
@@ -170,6 +190,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'overview']);
         Route::get('/ecosystem-hubs', [EcosystemHubController::class, 'overview']);
         Route::get('/live-radar', [LiveTelemetryController::class, 'adminRadar']);
+        Route::get('/live-telemetry/latest-active', [LiveTelemetryController::class, 'latestActive']);
 
         // Admin work inbox (live pending orders / stores / drivers / tickets)
         Route::get('/inbox', [AdminInboxController::class, 'index']);

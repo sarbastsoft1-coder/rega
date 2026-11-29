@@ -579,4 +579,96 @@ class DriverApiService {
     } catch (_) {}
     return const {};
   }
+
+  Future<List<Map<String, dynamic>>> fetchNotifications() async {
+    await initToken();
+    if (!hasToken) return const [];
+    try {
+      final res = await http
+          .get(
+            Uri.parse('$baseUrl/driver/notifications'),
+            headers: _headers(),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (await _rejectIfUnauthorized(res)) return const [];
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final body = regaJsonDecode(res.body) as Map<String, dynamic>;
+        final rows = body['data'] as List<dynamic>? ?? const [];
+        return rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  Future<bool> markNotificationsRead() async {
+    await initToken();
+    if (!hasToken) return false;
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/driver/notifications/mark-read'),
+            headers: _headers(),
+          )
+          .timeout(const Duration(seconds: 6));
+      if (await _rejectIfUnauthorized(res)) return false;
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<String?> getWebPushVapidKey() async {
+    try {
+      final res = await http
+          .get(
+            Uri.parse('$baseUrl/web-push/vapid-public-key'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        final key = body['data']?['public_key']?.toString() ?? '';
+        return key.isEmpty ? null : key;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<bool> subscribeWebPush(Map<String, dynamic> subscription) async {
+    await initToken();
+    if (!hasToken) return false;
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/web-push/subscribe'),
+            headers: _headers(),
+            body: jsonEncode({...subscription, 'app': 'delivery'}),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (await _rejectIfUnauthorized(res)) return false;
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<({bool ok, String message})> sendWebPushTest() async {
+    await initToken();
+    if (!hasToken) return (ok: false, message: 'Not authenticated');
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/web-push/test'),
+            headers: _headers(),
+          )
+          .timeout(const Duration(seconds: 10));
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      return (
+        ok: res.statusCode >= 200 && res.statusCode < 300 && body['success'] == true,
+        message: body['message']?.toString() ?? '',
+      );
+    } catch (e) {
+      return (ok: false, message: e.toString());
+    }
+  }
 }

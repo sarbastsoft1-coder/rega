@@ -34,23 +34,22 @@
       overflow: hidden;
     }
   </style>
-
   <script>
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(function(registrations) {
-        for (let registration of registrations) {
-          registration.unregister();
+      navigator.serviceWorker.getRegistrations().then(function(regs) {
+        for (let r of regs) {
+          var u = (r.active && r.active.scriptURL) || (r.installing && r.installing.scriptURL) || (r.waiting && r.waiting.scriptURL) || '';
+          if (u.indexOf('rega_push_sw.js') === -1) r.unregister();
         }
       });
     }
     if ('caches' in window) {
       caches.keys().then(function(names) {
-        for (let name of names) {
-          caches.delete(name);
-        }
+        for (let name of names) caches.delete(name);
       });
     }
   </script>
+  <script src="rega_web_push.js"></script>
 </head>
 <body>
   <script>
