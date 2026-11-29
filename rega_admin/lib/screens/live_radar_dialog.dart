@@ -486,8 +486,10 @@ class _AdminLiveRadarDialogState extends State<AdminLiveRadarDialog> {
                     controller: scrollController,
                     padding: const EdgeInsets.only(bottom: 10),
                     itemCount: drivers.length,
-                    separatorBuilder: (_, __) => Divider(height: 1, color: surfaces.hairline),
-                    itemBuilder: (_, i) => _buildDriverTile(drivers[i], surfaces),
+                    separatorBuilder: (context, index) =>
+                        Divider(height: 1, color: surfaces.hairline),
+                    itemBuilder: (context, i) =>
+                        _buildDriverTile(drivers[i], surfaces),
                   ),
           ),
         ],

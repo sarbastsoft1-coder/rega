@@ -36,18 +36,7 @@ mixin _SupportSettingsScreenUiCards on _SupportSettingsScreenStateAccess {
   Widget _buildCompanyInfoCard() {
     return Container(
       padding: EdgeInsets.all(_s._cardPad),
-      decoration: BoxDecoration(
-        color: _s._cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RC.bg(Color(0xFFF1F5F9))),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -60,21 +49,12 @@ mixin _SupportSettingsScreenUiCards on _SupportSettingsScreenStateAccess {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: RC.fg(Color(0xFF111827)),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: AdminSurfaces.of(context).textPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: RC.bg(Color(0xFFF1F5F9)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.apartment_rounded, color: RC.fg(Color(0xFF334155)), size: 20),
               ),
             ],
           ),
@@ -195,18 +175,7 @@ mixin _SupportSettingsScreenUiCards on _SupportSettingsScreenStateAccess {
   Widget _buildDeliverySettingsCard() {
     return Container(
       padding: EdgeInsets.all(_s._cardPad),
-      decoration: BoxDecoration(
-        color: _s._cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RC.bg(Color(0xFFF1F5F9))),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -219,21 +188,12 @@ mixin _SupportSettingsScreenUiCards on _SupportSettingsScreenStateAccess {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: RC.fg(Color(0xFF111827)),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: AdminSurfaces.of(context).textPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: RC.bg(Color(0xFFDCFCE7)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.local_shipping_rounded, color: RC.fg(Color(0xFF16A34A)), size: 20),
               ),
             ],
           ),
@@ -392,18 +352,7 @@ mixin _SupportSettingsScreenUiCards on _SupportSettingsScreenStateAccess {
   Widget _buildSecurityRolesCard() {
     return Container(
       padding: EdgeInsets.all(_s._cardPad),
-      decoration: BoxDecoration(
-        color: _s._cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RC.bg(Color(0xFFF1F5F9))),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -416,21 +365,12 @@ mixin _SupportSettingsScreenUiCards on _SupportSettingsScreenStateAccess {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: RC.fg(Color(0xFF111827)),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: AdminSurfaces.of(context).textPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: RC.bg(Color(0xFFDCFCE7)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.shield_outlined, color: RC.fg(Color(0xFF16A34A)), size: 20),
               ),
             ],
           ),
@@ -514,18 +454,7 @@ mixin _SupportSettingsScreenUiCards on _SupportSettingsScreenStateAccess {
   Widget _buildPaymentFeesCard() {
     return Container(
       padding: EdgeInsets.all(_s._cardPad),
-      decoration: BoxDecoration(
-        color: _s._cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RC.bg(Color(0xFFF1F5F9))),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -538,21 +467,12 @@ mixin _SupportSettingsScreenUiCards on _SupportSettingsScreenStateAccess {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: RC.fg(Color(0xFF111827)),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: AdminSurfaces.of(context).textPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: RC.bg(Color(0xFFF1F5F9)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.credit_card_rounded, color: RC.fg(Color(0xFF334155)), size: 20),
               ),
             ],
           ),
@@ -663,18 +583,7 @@ mixin _SupportSettingsScreenUiCards on _SupportSettingsScreenStateAccess {
   Widget _buildNotificationsSettingsCard() {
     return Container(
       padding: EdgeInsets.all(_s._cardPad),
-      decoration: BoxDecoration(
-        color: _s._cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RC.bg(Color(0xFFF1F5F9))),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -687,21 +596,12 @@ mixin _SupportSettingsScreenUiCards on _SupportSettingsScreenStateAccess {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: RC.fg(Color(0xFF111827)),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: AdminSurfaces.of(context).textPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: RC.bg(Color(0xFFDCFCE7)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.notifications_active_rounded, color: RC.fg(Color(0xFF16A34A)), size: 20),
               ),
             ],
           ),

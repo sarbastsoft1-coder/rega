@@ -1039,7 +1039,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: padH, vertical: 16),
+          padding: EdgeInsets.symmetric(horizontal: padH, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1106,11 +1106,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               _buildKPICardsRow(),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               _buildMiddleSection(),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               _buildCustomersTableCard(filtered),
             ],
           ),
@@ -1125,15 +1125,16 @@ class _CustomersScreenState extends State<CustomersScreen> {
         final w = constraints.maxWidth;
         final isCompact = w < AdminBreakpoints.headerCompact;
         final isNarrow = w < 960;
-        final titleSize = w < 400 ? 18.0 : 22.0;
+        final titleSize = w < 400 ? 18.0 : 20.0;
 
         final titleBlock = Text(
           AppStrings.tr('customers_title', _lang),
-          maxLines: 2,
+          maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: titleSize,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
+            height: 1.15,
             color: AdminSurfaces.of(context).textPrimary,
           ),
         );
@@ -1151,7 +1152,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               topActions,
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               titleBlock,
             ],
           );
@@ -1160,7 +1161,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               titleBlock,
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               topActions,
             ],
           );
@@ -1274,7 +1275,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   child: _buildFilterBar(),
                 ),
               ),
-              const SizedBox(width: 20),
+              const SizedBox(width: 12),
               Expanded(
                 flex: 52,
                 child: _buildNewCustomersChartCard(),
@@ -1287,7 +1288,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildFilterBar(),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             _buildNewCustomersChartCard(),
           ],
         );
@@ -1299,8 +1300,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
     final lang = _lang;
     return LayoutBuilder(
       builder: (context, constraints) {
+        final surfaces = AdminSurfaces.of(context);
         final w = constraints.maxWidth;
-        final gap = 12.0;
+        final gap = 10.0;
         final cols = w < 480 ? 1 : (w < 800 ? 2 : 3);
         final itemWidth = cols == 1 ? w : AdminBreakpoints.cardWidth(w, cols, gap);
 
@@ -1315,9 +1317,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: RC.fg(const Color(0xFF64748B)),
+                    color: surfaces.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1390,20 +1392,21 @@ class _CustomersScreenState extends State<CustomersScreen> {
     List<String>? labels,
     required ValueChanged<String?> onChanged,
   }) {
+    final surfaces = AdminSurfaces.of(context);
     return Container(
-      constraints: const BoxConstraints(minHeight: 40),
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      constraints: const BoxConstraints(minHeight: 36),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
+        color: surfaces.card,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: surfaces.border),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: value,
           isExpanded: true,
           isDense: true,
-          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(const Color(0xFF64748B))),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: surfaces.textSecondary),
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
@@ -1445,8 +1448,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
     final surfaces = AdminSurfaces.of(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-      decoration: surfaces.cardDecoration(),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: surfaces.cardDecoration(radius: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1739,7 +1742,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
         );
 
     return Container(
-      decoration: surfaces.cardDecoration(),
+      decoration: surfaces.cardDecoration(radius: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1761,10 +1764,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     child: Column(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           decoration: BoxDecoration(
                             color: surfaces.mutedFill,
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
                             border: Border(bottom: BorderSide(color: surfaces.hairline)),
                           ),
                           child: Row(
@@ -1805,7 +1808,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                 child: InkWell(
                                   onTap: _selectionMode ? () => _toggleCustomerSelected(c.id) : null,
                                   child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                     child: Row(
                                       children: [
                                         if (_selectionMode)
@@ -1970,7 +1973,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
           ),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               border: Border(top: BorderSide(color: surfaces.hairline)),
             ),

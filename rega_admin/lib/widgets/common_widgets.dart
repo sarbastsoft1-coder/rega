@@ -145,21 +145,22 @@ class AdminKpiTile extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = !constraints.maxWidth.isFinite || constraints.maxWidth < 240;
-        final iconSize = compact ? 30.0 : 44.0;
+        final iconSize = compact ? 28.0 : 34.0;
+        final radius = compact ? 10.0 : 12.0;
         return Material(
           color: surfaces.card,
-          borderRadius: BorderRadius.circular(compact ? 12 : 16),
+          borderRadius: BorderRadius.circular(radius),
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(compact ? 12 : 16),
+            borderRadius: BorderRadius.circular(radius),
             child: Container(
               width: double.infinity,
               padding: EdgeInsets.symmetric(
-                horizontal: compact ? 10 : 16,
-                vertical: compact ? 9 : 16,
+                horizontal: compact ? 10 : 12,
+                vertical: compact ? 8 : 11,
               ),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(compact ? 12 : 16),
+                borderRadius: BorderRadius.circular(radius),
                 border: Border.all(color: surfaces.hairline),
               ),
               child: Row(
@@ -174,13 +175,13 @@ class AdminKpiTile extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: compact ? 10.5 : 12.5,
+                            fontSize: compact ? 10.5 : 11.5,
                             fontWeight: FontWeight.w600,
                             height: 1.15,
                             color: surfaces.textSecondary,
                           ),
                         ),
-                        SizedBox(height: compact ? 2 : 6),
+                        SizedBox(height: compact ? 2 : 3),
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: FittedBox(
@@ -189,10 +190,10 @@ class AdminKpiTile extends StatelessWidget {
                               tx(value),
                               maxLines: 1,
                               style: TextStyle(
-                                fontSize: compact ? 17 : 24,
-                                fontWeight: FontWeight.w900,
+                                fontSize: compact ? 16 : 20,
+                                fontWeight: FontWeight.w800,
                                 color: valueColor ?? surfaces.textPrimary,
-                                letterSpacing: -0.5,
+                                letterSpacing: -0.4,
                               ),
                             ),
                           ),
@@ -213,18 +214,18 @@ class AdminKpiTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  SizedBox(width: compact ? 6 : 10),
+                  SizedBox(width: compact ? 6 : 8),
                   Container(
                     width: iconSize,
                     height: iconSize,
                     decoration: BoxDecoration(
                       color: iconBg,
-                      borderRadius: BorderRadius.circular(compact ? 9 : 12),
+                      borderRadius: BorderRadius.circular(compact ? 8 : 10),
                     ),
                     child: Icon(
                       icon,
                       color: iconColor,
-                      size: icon == Icons.circle ? (compact ? 11 : 16) : (compact ? 16 : 22),
+                      size: icon == Icons.circle ? (compact ? 10 : 13) : (compact ? 15 : 17),
                     ),
                   ),
                 ],

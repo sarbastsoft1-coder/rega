@@ -10,18 +10,7 @@ mixin _StoresScreenUiTable on _StoresScreenStateAccess {
     final isRtl = Directionality.of(context) == TextDirection.rtl;
 
     return Container(
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         children: [
           LayoutBuilder(
@@ -63,7 +52,7 @@ mixin _StoresScreenUiTable on _StoresScreenStateAccess {
                       children: [
                         // Table Headers
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                           decoration: BoxDecoration(
                             color: AdminSurfaces.of(context).mutedFill,
                             borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -124,7 +113,7 @@ mixin _StoresScreenUiTable on _StoresScreenStateAccess {
                                       ? () => _s._toggleVendorSelected(v.id)
                                       : null,
                                   child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                 child: Row(
                                   children: [
                                     if (_s._selectionMode)
@@ -170,7 +159,7 @@ mixin _StoresScreenUiTable on _StoresScreenStateAccess {
                                                   style: TextStyle(
                                                     fontWeight: FontWeight.w800,
                                                     fontSize: 13,
-                                                    color: RC.fg(Color(0xFF1E293B)),
+                                                    color: AdminSurfaces.of(context).textPrimary,
                                                   ),
                                                 ),
                                                 if (v.subtitle.isNotEmpty) ...[

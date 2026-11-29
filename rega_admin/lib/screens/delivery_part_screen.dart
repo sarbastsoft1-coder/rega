@@ -871,46 +871,29 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
             ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
             : null;
 
-        final titleRow = Row(
-          children: [
-            Container(
-              padding: EdgeInsets.all(isPhone ? 8 : 10),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(Icons.two_wheeler_rounded, color: Colors.white, size: isPhone ? 22 : 26),
-            ),
-            SizedBox(width: isPhone ? 10 : 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tx('بەشی گەیاندن و شۆفێران (REGA Delivery & Fleet Hub)'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: isPhone ? 15.5 : 18,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        final surfaces = AdminSurfaces.of(context);
+        final titleRow = Text(
+          tx('بەشی گەیاندن و شۆفێران (REGA Delivery & Fleet Hub)'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: surfaces.textPrimary,
+            fontSize: isPhone ? 16 : 20,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.2,
+          ),
         );
 
         final actionsWrap = Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: RC.fg(const Color(0xFF047857)),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: surfaces.textPrimary,
+                side: BorderSide(color: surfaces.border),
                 padding: btnPadding,
+                visualDensity: VisualDensity.compact,
               ),
               onPressed: () => _showQuickDeliverySettingsDialog(),
               child: Text(
@@ -921,9 +904,11 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: RC.fg(const Color(0xFF047857)),
+                backgroundColor: RegaColors.orange,
+                foregroundColor: Colors.white,
+                elevation: 0,
                 padding: btnPadding,
+                visualDensity: VisualDensity.compact,
               ),
               onPressed: () => _tabController.animateTo(1),
               child: Text(
@@ -934,9 +919,10 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
             ),
             FilledButton.tonalIcon(
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.2),
-                foregroundColor: Colors.white,
+                backgroundColor: surfaces.successSoft,
+                foregroundColor: RC.fg(const Color(0xFF166534)),
                 padding: btnPadding,
+                visualDensity: VisualDensity.compact,
               ),
               onPressed: () {
                 _load();
@@ -959,25 +945,11 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
             // Delivery Hub Header Banner
             Container(
               width: double.infinity,
-              margin: EdgeInsets.fromLTRB(padH, isCompactBanner ? 8 : 18, padH, 0),
+              margin: EdgeInsets.fromLTRB(padH, isCompactBanner ? 8 : 12, padH, 0),
               padding: isCompactBanner
-                  ? const EdgeInsets.fromLTRB(12, 10, 12, 6)
-                  : const EdgeInsets.fromLTRB(22, 18, 22, 12),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [RC.bg(Color(0xFF059669)), RC.bg(Color(0xFF047857))],
-                  begin: AlignmentDirectional.centerStart,
-                  end: AlignmentDirectional.centerEnd,
-                ),
-                borderRadius: BorderRadius.circular(isCompactBanner ? 16 : 22),
-                boxShadow: [
-                  BoxShadow(
-                    color: RegaColors.emerald.withValues(alpha: 0.25),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
+                  ? const EdgeInsets.fromLTRB(12, 10, 12, 4)
+                  : const EdgeInsets.fromLTRB(16, 12, 16, 6),
+              decoration: surfaces.cardDecoration(radius: 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -999,12 +971,12 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
                     controller: _tabController,
                     isScrollable: true,
                     tabAlignment: TabAlignment.start,
-                    indicatorColor: RC.bg(Colors.white),
-                    indicatorWeight: 3.5,
-                    labelColor: RC.fg(Colors.white),
-                    unselectedLabelColor: RC.fg(Colors.white70),
-                    labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-                    dividerColor: Colors.transparent,
+                    indicatorColor: RegaColors.orange,
+                    indicatorWeight: 2,
+                    labelColor: RegaColors.orange,
+                    unselectedLabelColor: surfaces.textSecondary,
+                    labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                    dividerColor: surfaces.hairline,
                     tabs: [
                       _buildHubTab(tx('نەخشەی ١ چرکەیی و ناردن (${_dispatchQueue.length})'), isCompactBanner),
                       _buildHubTab(tx('شۆفێران و بەڵگەنامەی KYC'), isCompactBanner),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/api/api_client.dart';
 import '../core/theme/app_theme.dart';
-import '../rega_colors.dart';
 import '../rega_i18n.dart';
 import 'catalog_zones_screen.dart';
 import 'service_cities_screen.dart';
@@ -39,23 +38,34 @@ class _ServiceAreasPartScreenState extends State<ServiceAreasPartScreen>
 
   @override
   Widget build(BuildContext context) {
+    final surfaces = AdminSurfaces.of(context);
     return Column(
       children: [
         Material(
-          color: RC.bg(const Color(0xFF0F172A)),
+          color: surfaces.elevated,
           child: TabBar(
             controller: _tabs,
-            indicatorColor: RegaColors.gold,
-            indicatorWeight: 3.5,
-            labelColor: RegaColors.gold,
-            unselectedLabelColor: RC.fg(Colors.white70),
-            labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+            indicatorColor: RegaColors.orange,
+            indicatorWeight: 2.5,
+            labelColor: RegaColors.orange,
+            unselectedLabelColor: surfaces.textSecondary,
+            labelStyle: const TextStyle(
+              fontFamily: 'NotoKufiArabic',
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontFamily: 'NotoKufiArabic',
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
             tabs: [
               Tab(text: tx('شارەکانی کار')),
               Tab(text: tx('گەڕەکەکان / ناوچەکان')),
             ],
           ),
         ),
+        Divider(height: 1, color: surfaces.border),
         Expanded(
           child: TabBarView(
             controller: _tabs,

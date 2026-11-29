@@ -6,45 +6,27 @@ mixin _DriversScreenUiMap on _DriversScreenStateAccess {
   // ============================================================================
   Widget _buildCouriersMapCard() {
     final mapHeight = math.min(380.0, math.max(220.0, MediaQuery.sizeOf(context).height * 0.42));
+    final surfaces = AdminSurfaces.of(context);
     return Container(
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: surfaces.cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header: Location Pin + شوێنی ماتۆرسواران, Expand Icon
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
             child: Row(
               children: [
                 Expanded(
-                  child: Row(
-                    children: [
-                      Icon(Icons.location_on_rounded, size: 18, color: AdminSurfaces.of(context).textPrimary),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          AppStrings.tr('couriers_map', widget.lang),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w900,
-                            color: AdminSurfaces.of(context).textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    AppStrings.tr('couriers_map', widget.lang),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                      color: surfaces.textPrimary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -55,7 +37,7 @@ mixin _DriversScreenUiMap on _DriversScreenStateAccess {
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
                     padding: EdgeInsets.all(4),
-                    child: Icon(Icons.crop_free_rounded, size: 18, color: RC.fg(Color(0xFF64748B))),
+                    child: Icon(Icons.crop_free_rounded, size: 18, color: surfaces.textSecondary),
                   ),
                 ),
               ],

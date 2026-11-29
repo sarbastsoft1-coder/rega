@@ -14,9 +14,12 @@ class RegaColors {
   static const Color goldSoft = Color(0xFFFEF9C3);
 
   // Sidebar Palette
-  static const Color forestGreen = Color(0xFF113E2E);
-  static const Color forestGreenActive = Color(0xFF1D5540);
+  static const Color forestGreen = Color(0xFF0B2A1F);
+  static const Color forestGreenActive = Color(0xFF164536);
   static const Color forestGreenBtn = Color(0xFFEA580C);
+  static const Color sidebarHover = Color(0x14FFFFFF);
+  static const Color sidebarActiveSoft = Color(0x33EA580C);
+  static const Color sidebarDivider = Color(0x1AFFFFFF);
 
   // Operational Accents (matching rega_froshyar & rega_delivery)
   static const Color emerald = Color(0xFF10B981);
@@ -26,8 +29,8 @@ class RegaColors {
   static const Color crimson = Color(0xFFE11D48);
 
   // Surfaces
-  static const Color sidebarBg = Color(0xFF113E2E);
-  static const Color sidebarCard = Color(0xFF1D5540);
+  static const Color sidebarBg = Color(0xFF0B2A1F);
+  static const Color sidebarCard = Color(0xFF164536);
   static const Color lightCanvas = Color(0xFFF8FAFC);
   static const Color darkCanvas = Color(0xFF090D16);
   static const Color darkSurface = Color(0xFF111827);

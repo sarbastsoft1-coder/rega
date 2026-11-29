@@ -698,14 +698,14 @@ class _StoreMenuCategoriesScreenState extends State<StoreMenuCategoriesScreen> {
       decoration: BoxDecoration(
         color: surfaces.card,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
+        border: Border.all(color: surfaces.border),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<int?>(
           value: value,
           isExpanded: true,
           isDense: true,
-          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(const Color(0xFF64748B))),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: surfaces.textSecondary),
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
@@ -1005,18 +1005,7 @@ class _StoreMenuCategoriesScreenState extends State<StoreMenuCategoriesScreen> {
   Widget _buildSectionsTableCard() {
     final surfaces = AdminSurfaces.of(context);
     return Container(
-      decoration: BoxDecoration(
-        color: surfaces.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: surfaces.hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: surfaces.cardDecoration(),
       child: _rows.isEmpty
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
@@ -1056,8 +1045,9 @@ class _StoreMenuCategoriesScreenState extends State<StoreMenuCategoriesScreen> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
               fontSize: titleSize,
+              letterSpacing: -0.3,
               color: AdminSurfaces.of(context).textPrimary,
             ),
           ),
@@ -1092,9 +1082,9 @@ class _StoreMenuCategoriesScreenState extends State<StoreMenuCategoriesScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           _buildSectionsKpiRow(),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           _buildFilterBar(),
           const SizedBox(height: 16),
           if (_loading)

@@ -1765,7 +1765,7 @@ class _StoresScreenState extends State<StoresScreen> with _StoresScreenStateAcce
 
               // 2. 4 Top KPI Metric Cards (Matching Screenshot)
               _buildKPICardsRow(),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
               // 3. Filter Bar (Matching Screenshot with 3 dropdown columns)
               _buildFilterBar(),

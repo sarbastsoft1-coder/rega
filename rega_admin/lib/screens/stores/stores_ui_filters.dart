@@ -28,7 +28,7 @@ mixin _StoresScreenUiFilters on _StoresScreenStateAccess {
                   tx(label),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: RC.fg(Color(0xFF64748B))),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AdminSurfaces.of(context).textSecondary),
                 ),
                 const SizedBox(height: 6),
                 child,
@@ -98,14 +98,14 @@ mixin _StoresScreenUiFilters on _StoresScreenStateAccess {
       decoration: BoxDecoration(
         color: AdminSurfaces.of(context).card,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: RC.bg(Color(0xFFE2E8F0))),
+        border: Border.all(color: AdminSurfaces.of(context).border),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: value,
           isExpanded: true,
           isDense: true,
-          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(Color(0xFF64748B))),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: AdminSurfaces.of(context).textSecondary),
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,

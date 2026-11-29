@@ -9,27 +9,17 @@ mixin _SupportSettingsScreenUiHeader on _SupportSettingsScreenStateAccess {
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 900;
 
-        final title = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tx('ڕێکخستنەکان'),
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: RC.fg(Color(0xFF111827)),
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              tx('بەڕێوەبردنی هەژمار و خزمەتگوزارییەکانی REGA'),
-              style: TextStyle(
-                fontSize: 12.5,
-                color: RC.fg(Color(0xFF6B7280)),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+        final phone = constraints.maxWidth < AdminBreakpoints.phone;
+        final title = Text(
+          tx('ڕێکخستنەکان'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: phone ? 18 : 22,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+            color: AdminSurfaces.of(context).textPrimary,
+          ),
         );
 
         final topActions = AdminTopBarRow(
@@ -75,20 +65,21 @@ mixin _SupportSettingsScreenUiHeader on _SupportSettingsScreenStateAccess {
   // ============================================================================
   Widget _buildSubTabsRow() {
     final isPhone = MediaQuery.sizeOf(context).width < AdminBreakpoints.phone;
-    final tabs = [
-      {'name': 'گشتی', 'icon': Icons.tune_rounded},
-      {'name': 'هەژمار', 'icon': Icons.person_outline_rounded},
-      {'name': 'ئاگادارکردنەوە', 'icon': Icons.notifications_none_rounded},
-      {'name': 'پارەدان', 'icon': Icons.payments_outlined},
-      {'name': 'ئاسایش', 'icon': Icons.shield_outlined},
-      {'name': 'بەشەکانی ئەپ', 'icon': Icons.grid_view_rounded},
-      {'name': 'ئاگاداری کڕیار', 'icon': Icons.notifications_active_rounded},
-      {'name': 'کۆپۆن و ڕیکلام', 'icon': Icons.campaign_rounded},
+    const tabs = [
+      'گشتی',
+      'هەژمار',
+      'ئاگادارکردنەوە',
+      'پارەدان',
+      'ئاسایش',
+      'بەشەکانی ئەپ',
+      'ئاگاداری کڕیار',
+      'کۆپۆن و ڕیکلام',
     ];
 
+    final surfaces = AdminSurfaces.of(context);
     return Container(
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: RC.bg(Color(0xFFE2E8F0)), width: 1.5)),
+        border: Border(bottom: BorderSide(color: surfaces.hairline)),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -96,38 +87,26 @@ mixin _SupportSettingsScreenUiHeader on _SupportSettingsScreenStateAccess {
           mainAxisAlignment: MainAxisAlignment.start,
           children: List.generate(tabs.length, (idx) {
             final isSelected = _s._selectedSubTab == idx;
-            final tab = tabs[idx];
             return InkWell(
               onTap: () => setState(() => _s._selectedSubTab = idx),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
-                padding: EdgeInsets.symmetric(horizontal: isPhone ? 14 : 22, vertical: 12),
+                padding: EdgeInsets.symmetric(horizontal: isPhone ? 12 : 16, vertical: 10),
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: isSelected ? RC.bg(Color(0xFFEA580C)) : Colors.transparent,
-                      width: 2.8,
+                      color: isSelected ? RegaColors.orange : Colors.transparent,
+                      width: 2,
                     ),
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      tab['icon'] as IconData,
-                      size: 17,
-                      color: isSelected ? RC.fg(Color(0xFFEA580C)) : RC.bg(Color(0xFF64748B)),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      tx(tab['name'] as String),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
-                        color: isSelected ? RC.bg(Color(0xFFEA580C)) : RC.bg(Color(0xFF64748B)),
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  tx(tabs[idx]),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    color: isSelected ? RegaColors.orange : surfaces.textSecondary,
+                  ),
                 ),
               ),
             );

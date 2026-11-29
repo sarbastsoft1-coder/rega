@@ -857,13 +857,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: AdminBreakpoints.pagePadH(context), vertical: 16),
+          padding: EdgeInsets.symmetric(horizontal: AdminBreakpoints.pagePadH(context), vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Top Header Area (Matching Screenshot)
               _buildTopHeader(),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               BulkDeleteBar(
                 lang: widget.lang,
                 selectionMode: _selectionMode,
@@ -876,15 +875,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 onDeleteSelected: () => _bulkDeleteOrders(deleteAll: false),
                 onDeleteAll: () => _bulkDeleteOrders(deleteAll: true),
               ),
-              const SizedBox(height: 20),
-
-              // 2. 4 Top KPI Metric Cards (Matching Screenshot)
+              const SizedBox(height: 12),
               _buildKPICardsRow(),
-              const SizedBox(height: 20),
-
-              // 3. Filter Bar (Calendar, Status, City, Reset)
+              const SizedBox(height: 12),
               _buildFilterBar(),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
 
               // 4. Main Orders Table Card (Matching Screenshot)
               _buildOrdersTableCard(filtered),
@@ -903,31 +898,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
       builder: (context, constraints) {
         final isPhone = constraints.maxWidth < AdminBreakpoints.phone;
         final isNarrow = constraints.maxWidth < 820;
-        final titleWidget = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tx('بەڕێوەبردنی داواکارییەکان'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: isPhone ? 18 : 22,
-                fontWeight: FontWeight.w900,
-                color: AdminSurfaces.of(context).textPrimary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              tx('چاوەدێری و بەڕێوەبردنی هەموو داواکارییەکانی دلیڤەری'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AdminSurfaces.of(context).textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+        final titleWidget = Text(
+          tx('بەڕێوەبردنی داواکارییەکان'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: isPhone ? 18 : 20,
+            fontWeight: FontWeight.w800,
+            height: 1.15,
+            color: AdminSurfaces.of(context).textPrimary,
+          ),
         );
 
         final topActions = AdminTopBarRow(
@@ -941,7 +921,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Align(alignment: AlignmentDirectional.centerEnd, child: topActions),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               titleWidget,
             ],
           );
@@ -950,7 +930,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               titleWidget,
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Align(alignment: AlignmentDirectional.centerEnd, child: topActions),
             ],
           );
@@ -1061,28 +1041,29 @@ class _OrdersScreenState extends State<OrdersScreen> {
   // 3. FILTER BAR (Matching Screenshot: Calendar, Status, City, Reset)
   // ============================================================================
   Widget _buildFilterBar() {
+    final surfaces = AdminSurfaces.of(context);
     final resetBtn = InkWell(
       onTap: _resetFilters,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 38),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        constraints: const BoxConstraints(minHeight: 34),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: AdminSurfaces.of(context).chipFill,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: RC.bg(Color(0xFFE2E8F0))),
+          color: surfaces.chipFill,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: surfaces.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.close_rounded, size: 15, color: RC.fg(Color(0xFF64748B))),
+            Icon(Icons.close_rounded, size: 15, color: surfaces.textSecondary),
             const SizedBox(width: 6),
             Text(
               tx('فلتەر'),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: AdminSurfaces.of(context).textSecondary,
+                color: surfaces.textSecondary,
               ),
             ),
           ],
@@ -1138,23 +1119,24 @@ class _OrdersScreenState extends State<OrdersScreen> {
     required List<String> items,
     required ValueChanged<String?> onChanged,
   }) {
+    final surfaces = AdminSurfaces.of(context);
     return Container(
-      constraints: const BoxConstraints(minHeight: 38),
+      constraints: const BoxConstraints(minHeight: 34),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: RC.bg(Color(0xFFE2E8F0))),
+        color: surfaces.card,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: surfaces.border),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: value,
           isDense: true,
-          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(Color(0xFF64748B))),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: surfaces.textSecondary),
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: AdminSurfaces.of(context).textPrimary,
+            color: surfaces.textPrimary,
           ),
           items: items.map((item) {
             return DropdownMenuItem<String>(
@@ -1162,7 +1144,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 15, color: RC.fg(Color(0xFF64748B))),
+                  Icon(icon, size: 14, color: surfaces.textSecondary),
                   const SizedBox(width: 6),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 160),
@@ -1186,19 +1168,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
   // 4. MAIN ORDERS TABLE CARD (Matching Screenshot Table & Pagination)
   // ============================================================================
   Widget _buildOrdersTableCard(List<AdminOrderItem> orders) {
+    final surfaces = AdminSurfaces.of(context);
     return Container(
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: surfaces.cardDecoration(radius: 12),
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth < AdminBreakpoints.phone) {
@@ -1232,11 +1204,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       children: [
                         // Table Headers
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           decoration: BoxDecoration(
-                            color: AdminSurfaces.of(context).mutedFill,
-                            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-                            border: Border(bottom: BorderSide(color: AdminSurfaces.of(context).hairline)),
+                            color: surfaces.mutedFill,
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                            border: Border(bottom: BorderSide(color: surfaces.hairline)),
                           ),
                           child: Row(
                             children: [
@@ -1285,7 +1257,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                       ? () => _toggleOrderSelected(o.id)
                                       : null,
                                   child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                 child: Row(
                                   children: [
                                     if (_selectionMode)
@@ -1511,7 +1483,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: AdminSurfaces.of(context).hairline)),
       ),

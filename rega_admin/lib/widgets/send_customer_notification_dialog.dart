@@ -53,11 +53,25 @@ Future<bool> showSendCustomerNotificationDialog(
           return name.contains(q) || phone.contains(q);
         }).toList();
 
+        final surfaces = AdminSurfaces.of(ctx);
         return AlertDialog(
+          backgroundColor: surfaces.dialog,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: surfaces.hairline),
+          ),
           insetPadding: AdminBreakpoints.dialogInset(ctx),
           contentPadding: AdminBreakpoints.dialogContentPadding(ctx),
           actionsOverflowButtonSpacing: 8,
-          title: Text(tx('ناردنی ئاگاداری بۆ کڕیاران')),
+          title: Text(
+            tx('ناردنی ئاگاداری بۆ کڕیاران'),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+              color: surfaces.textPrimary,
+            ),
+          ),
           content: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: AdminBreakpoints.dialogWidth(ctx, max: 520),
@@ -229,6 +243,12 @@ Future<bool> showSendCustomerNotificationDialog(
               child: Text(AppStrings.tr('cancel', lang)),
             ),
             ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: RegaColors.orange,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
               onPressed: saving
                   ? null
                   : () async {

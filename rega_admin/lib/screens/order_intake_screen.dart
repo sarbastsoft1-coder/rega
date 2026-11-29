@@ -796,60 +796,36 @@ class _OrderIntakeScreenState extends State<OrderIntakeScreen> {
         final padH = AdminBreakpoints.pagePadH(context);
         final wide = screenC.maxWidth >= 980 && screenC.maxHeight >= 540;
 
+        final surfaces = AdminSurfaces.of(context);
         final headerBox = Container(
-          padding: EdgeInsets.fromLTRB(padH, isPhone ? 12 : 16, padH, 12),
-          color: RC.bg(Colors.white),
+          padding: EdgeInsets.fromLTRB(padH, isPhone ? 10 : 12, padH, 10),
+          decoration: BoxDecoration(
+            color: surfaces.card,
+            border: Border(bottom: BorderSide(color: surfaces.hairline)),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               LayoutBuilder(
                 builder: (context, constraints) {
                   final narrowHeader = constraints.maxWidth < 820;
-                  final title = Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: RC.bg(Color(0xFFEA580C)).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(Icons.headset_mic_rounded, color: RC.fg(Color(0xFFEA580C)), size: 26),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tx('وەرگرتنی داواکاری (طلب)'),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: constraints.maxWidth < AdminBreakpoints.phone ? 18 : 22,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            Text(
-                              tx('شاشەی سەرەکی بۆ وەرگرتن، قبوڵکردن و ناردنی داواکاری بۆ ماتۆرسوار'),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: AdminSurfaces.of(context).textSecondary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  final title = Text(
+                    tx('وەرگرتنی داواکاری (طلب)'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: constraints.maxWidth < AdminBreakpoints.phone ? 18 : 20,
+                      fontWeight: FontWeight.w800,
+                      height: 1.15,
+                      color: surfaces.textPrimary,
+                    ),
                   );
                   if (constraints.maxWidth < AdminBreakpoints.headerCompact) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Align(alignment: AlignmentDirectional.centerEnd, child: topActions),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         title,
                       ],
                     );
@@ -859,7 +835,7 @@ class _OrderIntakeScreenState extends State<OrderIntakeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         title,
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         Align(alignment: AlignmentDirectional.centerEnd, child: topActions),
                       ],
                     );
@@ -874,30 +850,37 @@ class _OrderIntakeScreenState extends State<OrderIntakeScreen> {
                   );
                 },
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               Wrap(
-                spacing: 10,
-                runSpacing: 10,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: RC.bg(Color(0xFFEA580C)),
-                      foregroundColor: RC.fg(Colors.white),
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      backgroundColor: RegaColors.orange,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: _showCreateOrderDialog,
-                    icon: const Icon(Icons.add_ic_call_rounded),
-                    label: Text(tx('تۆمارکردنی طلبی نوێ'), style: TextStyle(fontWeight: FontWeight.w900)),
+                    icon: const Icon(Icons.add_ic_call_rounded, size: 18),
+                    label: Text(tx('تۆمارکردنی طلبی نوێ'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                   ),
                   OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: surfaces.textPrimary,
+                      side: BorderSide(color: surfaces.border),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
                     onPressed: () => _load(),
-                    icon: const Icon(Icons.sync_rounded),
-                    label: Text(tx('نوێکردنەوە')),
+                    icon: const Icon(Icons.sync_rounded, size: 18),
+                    label: Text(tx('نوێکردنەوە'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               LayoutBuilder(
                 builder: (context, c) {
                   final narrow = c.maxWidth < AdminBreakpoints.phone;
@@ -1249,33 +1232,34 @@ class _OrderIntakeScreenState extends State<OrderIntakeScreen> {
 
   Widget _kpiChip(String label, int count, Color color, String filterKey) {
     final selected = _filter == filterKey;
+    final surfaces = AdminSurfaces.of(context);
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(10),
       onTap: () => setState(() => _filter = filterKey),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
         decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.12) : RC.bg(Color(0xFFF8FAFC)),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? color : RC.bg(Color(0xFFE2E8F0)), width: selected ? 1.6 : 1),
+          color: selected ? color.withValues(alpha: 0.12) : surfaces.mutedFill,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: selected ? color : surfaces.border, width: selected ? 1.4 : 1),
         ),
         child: Column(
           children: [
             Text(
               tx('$count'),
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: color, height: 1),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: color, height: 1),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               tx(label),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: selected ? color : RC.fg(Color(0xFF64748B)),
+                fontWeight: FontWeight.w700,
+                color: selected ? color : surfaces.textSecondary,
               ),
             ),
           ],
@@ -1296,7 +1280,7 @@ class _OrderIntakeScreenState extends State<OrderIntakeScreen> {
     final selected = orderId != null && orderId == _selectedOrderId;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(12),
       onTap: () async {
         if (orderId == null) return;
         setState(() => _selectedOrderId = orderId);
@@ -1307,26 +1291,17 @@ class _OrderIntakeScreenState extends State<OrderIntakeScreen> {
         }
       },
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: AdminSurfaces.of(context).card,
-          borderRadius: BorderRadius.circular(18),
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: AdminSurfaces.of(context).cardDecoration(radius: 12).copyWith(
           border: Border.all(
             color: selected
-                ? RC.bg(Color(0xFF16A34A))
-                : (incoming ? RC.bg(Color(0xFFF59E0B)) : RC.bg(Color(0xFFE2E8F0))),
-            width: selected || incoming ? 1.8 : 1,
+                ? RegaColors.emerald
+                : (incoming ? RegaColors.orange : AdminSurfaces.of(context).border),
+            width: selected || incoming ? 1.4 : 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: RC.bg(Colors.black).withValues(alpha: 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
         ),
         child: Padding(
-          padding: EdgeInsets.all(isPhone ? 12 : 16),
+          padding: EdgeInsets.all(isPhone ? 10 : 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

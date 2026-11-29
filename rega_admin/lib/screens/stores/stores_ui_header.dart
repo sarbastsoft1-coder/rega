@@ -12,42 +12,26 @@ mixin _StoresScreenUiHeader on _StoresScreenStateAccess {
         final isNarrow = w < 960;
         final titleSize = w < 400 ? 18.0 : 22.0;
 
-        final titleBlock = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppStrings.tr('stores_title', widget.lang),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: titleSize,
-                fontWeight: FontWeight.w900,
-                color: AdminSurfaces.of(context).textPrimary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              AppStrings.tr('stores_subtitle', widget.lang),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: w < 400 ? 11.5 : 12.5,
-                color: AdminSurfaces.of(context).textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+        final titleBlock = Text(
+          AppStrings.tr('stores_title', widget.lang),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: titleSize,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+            color: AdminSurfaces.of(context).textPrimary,
+          ),
         );
 
         final addBtn = ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
-            backgroundColor: RC.bg(Color(0xFFEA580C)),
-            foregroundColor: RC.fg(Colors.white),
+            backgroundColor: RegaColors.orange,
+            foregroundColor: Colors.white,
             elevation: 0,
-            minimumSize: Size(isCompact ? double.infinity : 0, 44),
-            padding: EdgeInsets.symmetric(horizontal: isCompact ? 14 : 18, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            shadowColor: RC.bg(Color(0xFFEA580C)).withValues(alpha: 0.3),
+            minimumSize: Size(isCompact ? double.infinity : 0, 40),
+            padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 16, vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onPressed: _s._bulkBusy ? null : () => _s._showAddVendorDialog(),
           icon: Icon(Icons.add_rounded, size: 20, color: RC.fg(Colors.white)),

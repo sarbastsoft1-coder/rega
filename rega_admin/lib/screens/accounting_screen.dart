@@ -155,41 +155,54 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
             return Column(
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(padH, 16, padH, 0),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      _t('acc_title'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: MediaQuery.sizeOf(context).width < AdminBreakpoints.phone ? 18 : 22,
-                        fontWeight: FontWeight.w900,
-                        color: surfaces.textPrimary,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(padH, 8, padH, 0),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final p in periods) _periodPill(p.$1, p.$2),
-                          ],
+                  padding: EdgeInsets.fromLTRB(padH, 14, padH, 8),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final phone = constraints.maxWidth < AdminBreakpoints.phone;
+                      final title = Text(
+                        _t('acc_title'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: phone ? 18 : 22,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                          color: surfaces.textPrimary,
                         ),
-                      ),
-                      IconButton(
-                        onPressed: _loading ? null : _loadAll,
-                        icon: const Icon(Icons.refresh_rounded),
-                        tooltip: _t('refresh'),
-                      ),
-                    ],
+                      );
+                      final controls = Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final p in periods) _periodPill(p.$1, p.$2),
+                          IconButton(
+                            onPressed: _loading ? null : _loadAll,
+                            icon: const Icon(Icons.refresh_rounded),
+                            tooltip: _t('refresh'),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ],
+                      );
+                      if (constraints.maxWidth < AdminBreakpoints.headerInline) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            title,
+                            const SizedBox(height: 10),
+                            controls,
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(child: title),
+                          const SizedBox(width: 12),
+                          Flexible(child: controls),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ],
@@ -208,8 +221,8 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
             indicatorWeight: 3,
             labelColor: RegaColors.orange,
             unselectedLabelColor: surfaces.textSecondary,
-            labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             dividerColor: surfaces.hairline,
             splashFactory: InkRipple.splashFactory,
             tabs: [

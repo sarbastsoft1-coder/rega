@@ -418,7 +418,8 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
               tx('هەژمارەکانی ئەدمین'),
               style: TextStyle(
                 fontSize: phone ? 18 : 22,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
                 color: surfaces.textPrimary,
               ),
             );
@@ -790,7 +791,7 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
               color: surfaces.mutedFill,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),

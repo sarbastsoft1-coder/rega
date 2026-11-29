@@ -563,48 +563,27 @@ class _SupportSettingsScreenState extends State<SupportSettingsScreen> with _Sup
   }
 
   Widget _buildExcelBackupCard() {
+    final surfaces = AdminSurfaces.of(context);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(_cardPad),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RC.bg(Color(0xFFFFEDD5))),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: surfaces.cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
               final narrow = constraints.maxWidth < AdminBreakpoints.phone;
-              final textCol = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    AppStrings.tr('excel_backup_title', widget.lang),
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    AppStrings.tr('excel_backup_subtitle', widget.lang),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: RC.fg(Color(0xFF64748B)),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+              final textCol = Text(
+                AppStrings.tr('excel_backup_title', widget.lang),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                  color: surfaces.textPrimary,
+                ),
               );
               final button = ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
@@ -641,16 +620,6 @@ class _SupportSettingsScreenState extends State<SupportSettingsScreen> with _Sup
               }
               return Row(
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: RC.bg(Color(0xFFFFEDD5)),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(Icons.backup_table_rounded, color: RC.fg(Color(0xFFEA580C)), size: 26),
-                  ),
-                  const SizedBox(width: 16),
                   Expanded(child: textCol),
                   const SizedBox(width: 16),
                   button,
@@ -659,7 +628,7 @@ class _SupportSettingsScreenState extends State<SupportSettingsScreen> with _Sup
             },
           ),
           const SizedBox(height: 20),
-          Divider(height: 1, color: RC.bg(Color(0xFFFFEDD5))),
+          Divider(height: 1, color: surfaces.hairline),
           const SizedBox(height: 16),
           Wrap(
             spacing: 8,
@@ -676,17 +645,8 @@ class _SupportSettingsScreenState extends State<SupportSettingsScreen> with _Sup
                       AppStrings.tr('excel_backup_auto_title', widget.lang),
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      AppStrings.tr('excel_backup_auto_hint', widget.lang),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: RC.fg(Color(0xFF64748B)),
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w800,
+                        color: surfaces.textPrimary,
                       ),
                     ),
                   ],

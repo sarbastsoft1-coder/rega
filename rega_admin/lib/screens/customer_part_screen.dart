@@ -623,48 +623,17 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
             ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
             : null;
 
-        final titleRow = Row(
-          children: [
-            Container(
-              padding: EdgeInsets.all(isPhone ? 8 : 10),
-              decoration: BoxDecoration(
-                color: RegaColors.gold,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                Icons.shopping_bag_rounded,
-                color: RC.fg(const Color(0xFF0F172A)),
-                size: isPhone ? 22 : 26,
-              ),
-            ),
-            SizedBox(width: isPhone ? 10 : 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tx('بەشی کڕیاران و مارکێتپڵەیس (REGA Customer Hub)'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: RegaColors.gold,
-                      fontSize: isPhone ? 15.5 : 18,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  if (!isCompactBanner)
-                    Text(
-                      tx(
-                          'بەستراوەتەوە بە ئەپی کڕیاران (rega) • بەشەکانی سەرەکی، هەژمار، داواکاری، کۆپۆن و گەڕەکەکان'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: RC.fg(Colors.white70), fontSize: 12),
-                    ),
-                ],
-              ),
-            ),
-          ],
+        final surfaces = AdminSurfaces.of(context);
+        final titleRow = Text(
+          tx('بەشی کڕیاران و مارکێتپڵەیس'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: surfaces.textPrimary,
+            fontSize: isPhone ? 17 : 20,
+            fontWeight: FontWeight.w800,
+            height: 1.15,
+          ),
         );
 
         final actionsWrap = Wrap(
@@ -673,9 +642,13 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
           children: [
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: RegaColors.gold,
-                foregroundColor: RC.fg(const Color(0xFF0F172A)),
-                padding: btnPad,
+                backgroundColor: RegaColors.orange,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: btnPad ??
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: _showCreateCustomerOrderDialog,
               icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
@@ -683,13 +656,17 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
                 tx('داواکاری نوێ بۆ کڕیار'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
               ),
             ),
-            FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(
-                backgroundColor: RC.bg(Colors.white).withValues(alpha: 0.12),
-                foregroundColor: RC.fg(Colors.white),
-                padding: btnPad,
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: surfaces.textPrimary,
+                side: BorderSide(color: surfaces.border),
+                padding: btnPad ??
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () => _load(),
               icon: const Icon(Icons.sync_rounded, size: 18),
@@ -697,6 +674,7 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
                 tx('نوێکردنەوە'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
               ),
             ),
           ],
@@ -706,27 +684,11 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
           children: [
             Container(
               width: double.infinity,
-              margin: EdgeInsets.fromLTRB(
-                  padH, isCompactBanner ? 8 : 18, padH, 0),
+              margin: EdgeInsets.fromLTRB(padH, 8, padH, 0),
               padding: isCompactBanner
-                  ? const EdgeInsets.fromLTRB(12, 10, 12, 6)
-                  : const EdgeInsets.fromLTRB(22, 18, 22, 12),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    RC.bg(const Color(0xFF1E293B)),
-                    RC.bg(const Color(0xFF0F172A)),
-                  ],
-                  begin: AlignmentDirectional.centerStart,
-                  end: AlignmentDirectional.centerEnd,
-                ),
-                borderRadius:
-                    BorderRadius.circular(isCompactBanner ? 16 : 22),
-                border: Border.all(
-                  color: RegaColors.gold.withValues(alpha: 0.5),
-                  width: 1.4,
-                ),
-              ),
+                  ? const EdgeInsets.fromLTRB(12, 10, 12, 4)
+                  : const EdgeInsets.fromLTRB(14, 12, 14, 4),
+              decoration: surfaces.cardDecoration(radius: 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -743,18 +705,18 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
                         Flexible(child: actionsWrap),
                       ],
                     ),
-                  SizedBox(height: isCompactBanner ? 8 : 14),
+                  SizedBox(height: isCompactBanner ? 6 : 8),
                   TabBar(
                     controller: _tabController,
                     isScrollable: true,
                     tabAlignment: TabAlignment.start,
-                    indicatorColor: RegaColors.gold,
-                    indicatorWeight: 3.5,
-                    labelColor: RegaColors.gold,
-                    unselectedLabelColor: RC.fg(Colors.white70),
+                    indicatorColor: RegaColors.orange,
+                    indicatorWeight: 2.5,
+                    labelColor: RegaColors.orange,
+                    unselectedLabelColor: surfaces.textSecondary,
                     labelStyle: const TextStyle(
-                        fontWeight: FontWeight.w900, fontSize: 13),
-                    dividerColor: Colors.transparent,
+                        fontWeight: FontWeight.w800, fontSize: 12.5),
+                    dividerColor: surfaces.hairline,
                     tabs: [
                       _buildHubTab(
                           Icons.workspace_premium_rounded,
@@ -782,7 +744,7 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
                 ],
               ),
             ),
-            SizedBox(height: isCompactBanner ? 6 : 12),
+            SizedBox(height: isCompactBanner ? 6 : 8),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
@@ -842,7 +804,7 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
                 value: '${_kpis['total_customers'] ?? 0}',
                 subtitle: tx('${_kpis['active_customers'] ?? 0} چالاک'),
                 icon: Icons.groups_rounded,
-                accentColor: RegaColors.goldDark,
+                accentColor: RegaColors.orange,
               ),
               StatKpiCard(
                 title: tx('ناونیشانە تۆمارکراوەکان'),
@@ -890,7 +852,7 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
                 crossAxisCount: cols,
                 mainAxisSpacing: isPhone ? 8 : 14,
                 crossAxisSpacing: isPhone ? 8 : 14,
-                mainAxisExtent: isPhone ? 80 : 162,
+                mainAxisExtent: isPhone ? 80 : 92,
               ),
               itemBuilder: (_, idx) => kpis[idx],
             );
@@ -903,10 +865,13 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
           children: [
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: RegaColors.gold,
-                foregroundColor: RC.fg(const Color(0xFF0F172A)),
+                backgroundColor: RegaColors.orange,
+                foregroundColor: Colors.white,
+                elevation: 0,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: _goToServiceCities,
               icon: const Icon(Icons.map_rounded, size: 18),
@@ -915,7 +880,7 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: RC.fg(const Color(0xFF0F172A)),
-                side: const BorderSide(color: RegaColors.gold),
+                side: BorderSide(color: AdminSurfaces.of(context).border),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               ),
@@ -927,7 +892,7 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: RC.fg(const Color(0xFF0F172A)),
-                side: const BorderSide(color: RegaColors.gold),
+                side: BorderSide(color: AdminSurfaces.of(context).border),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               ),
@@ -938,14 +903,14 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
             ),
           ],
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 14),
         LayoutBuilder(
           builder: (context, cardConstraints) {
             final isPhone = cardConstraints.maxWidth < AdminBreakpoints.phone;
             final compactItem = cardConstraints.maxWidth < 760;
             return Card(
               child: Padding(
-                padding: EdgeInsets.all(isPhone ? 14 : 20),
+                padding: EdgeInsets.all(isPhone ? 12 : 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -962,8 +927,9 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
                         ),
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: RegaColors.gold,
-                            foregroundColor: RC.fg(const Color(0xFF0F172A)),
+                            backgroundColor: RegaColors.orange,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
                           ),
                           onPressed: () => _tabController.animateTo(
                               CustomerPartScreen.customersManageTabIndex),
@@ -981,13 +947,12 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
                               ?.toString()
                           : 'بێ ناونیشان';
                       final avatar = CircleAvatar(
-                        backgroundColor:
-                            RegaColors.gold.withValues(alpha: 0.25),
+                        backgroundColor: RegaColors.orangeSoft,
                         child: Text(
                           tx((c['name']?.toString() ?? 'C').characters.first),
-                          style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              color: RC.fg(const Color(0xFF0F172A))),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: RegaColors.orangeDark),
                         ),
                       );
                       final titleText =

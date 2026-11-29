@@ -97,15 +97,15 @@ class _LoginScreenState extends State<LoginScreen> {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      RC.bg(Color(0xFF0F172A)),
-                      RC.bg(Color(0xFF111827)),
-                      RC.bg(Color(0xFF1E1B4B)),
+                      RC.bg(RegaColors.forestGreen),
+                      RC.bg(const Color(0xFF0F172A)),
+                      RC.bg(const Color(0xFF111827)),
                     ],
                   ),
                 ),
                 child: LayoutBuilder(
                   builder: (context, leftConstraints) => SingleChildScrollView(
-                    padding: EdgeInsets.all(screenW < 1100 ? 28 : 48),
+                    padding: EdgeInsets.all(screenW < 1100 ? 28 : 40),
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
                         minHeight: (leftConstraints.maxHeight -
@@ -120,90 +120,39 @@ class _LoginScreenState extends State<LoginScreen> {
                             Row(
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.all(12),
+                                  padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
                                     color: RC.bg(Colors.white),
-                                    borderRadius: BorderRadius.circular(18),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Image.asset(
                                     'assets/logo2.png',
-                                    width: 44,
-                                    height: 44,
-                                    errorBuilder: (_, _, _) => const Icon(Icons.bolt_rounded, color: RegaColors.gold, size: 36),
+                                    width: 36,
+                                    height: 36,
+                                    errorBuilder: (_, _, _) => const Icon(Icons.bolt_rounded, color: RegaColors.orange, size: 28),
                                   ),
                                 ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        tx('REGA'),
-                                        style: TextStyle(
-                                          color: RegaColors.gold,
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 1.4,
-                                        ),
-                                      ),
-                                      Text(
-                                        AppStrings.tr('login_brand_sub', widget.lang),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(color: RC.fg(Colors.white70), fontSize: 12),
-                                      ),
-                                    ],
+                                const SizedBox(width: 12),
+                                Text(
+                                  tx('REGA'),
+                                  style: TextStyle(
+                                    color: RC.fg(Colors.white),
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.2,
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 24),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: RegaColors.gold.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(30),
-                                    border: Border.all(color: RegaColors.gold.withValues(alpha: 0.4)),
-                                  ),
-                                  child: Text(
-                                    AppStrings.tr('login_ecosystem_badge', widget.lang),
-                                    style: const TextStyle(color: RegaColors.gold, fontSize: 12, fontWeight: FontWeight.w700),
-                                  ),
-                                ),
-                                const SizedBox(height: 24),
-                                Text(
-                                  AppStrings.tr('login_welcome', widget.lang),
-                                  style: TextStyle(
-                                    color: RC.fg(Colors.white),
-                                    fontSize: screenW < 1100 ? 28 : 34,
-                                    fontWeight: FontWeight.w900,
-                                    height: 1.3,
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                                Text(
-                                  AppStrings.tr('login_subtitle', widget.lang),
-                                  style: TextStyle(
-                                    color: RC.fg(Color(0xFFCBD5E1)),
-                                    fontSize: 15,
-                                    height: 1.6,
-                                  ),
-                                ),
-                                const SizedBox(height: 32),
-                                Wrap(
-                                  spacing: 14,
-                                  runSpacing: 14,
-                                  children: [
-                                    _FeaturePill(icon: Icons.storage_rounded, label: AppStrings.tr('login_pill_db', widget.lang)),
-                                    _FeaturePill(icon: Icons.pin_rounded, label: AppStrings.tr('login_pill_pin', widget.lang)),
-                                    _FeaturePill(icon: Icons.percent_rounded, label: AppStrings.tr('login_pill_commission', widget.lang)),
-                                    _FeaturePill(icon: Icons.two_wheeler_rounded, label: AppStrings.tr('login_pill_fleet', widget.lang)),
-                                  ],
-                                ),
-                              ],
+                            Text(
+                              AppStrings.tr('login_welcome', widget.lang),
+                              style: TextStyle(
+                                color: RC.fg(Colors.white),
+                                fontSize: screenW < 1100 ? 26 : 32,
+                                fontWeight: FontWeight.w800,
+                                height: 1.2,
+                              ),
                             ),
                             const SizedBox(height: 24),
                             Text(
@@ -227,10 +176,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 440),
                   child: Container(
-                    padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 20 : 32),
+                    padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 18 : 28),
                     decoration: BoxDecoration(
                       color: RC.bg(Colors.white),
-                      borderRadius: BorderRadius.circular(28),
+                      borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
                           color: RC.bg(Colors.black).withValues(alpha: 0.3),
@@ -299,7 +248,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                       decoration: BoxDecoration(
-                                        color: active ? RegaColors.gold : RC.bg(Color(0xFFF1F5F9)),
+                                        color: active ? RegaColors.orange : RC.bg(Color(0xFFF1F5F9)),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(
@@ -307,7 +256,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w800,
-                                          color: active ? RC.bg(Color(0xFF0F172A)) : RC.bg(Color(0xFF64748B)),
+                                          color: active ? Colors.white : RC.bg(Color(0xFF64748B)),
                                         ),
                                       ),
                                     ),
@@ -319,31 +268,25 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 16),
                         Center(
                           child: Image.asset(
                             'assets/logo2.png',
-                            height: 68,
-                            errorBuilder: (_, _, _) => const Icon(Icons.admin_panel_settings, size: 58),
+                            height: 48,
+                            errorBuilder: (_, _, _) => const Icon(Icons.admin_panel_settings, size: 42),
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 10),
                         Text(
                           AppStrings.tr('app_title', widget.lang),
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w900,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
                             color: RC.fg(Color(0xFF0F172A)),
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          AppStrings.tr('kalar_hub', widget.lang),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: RC.fg(Color(0xFF64748B))),
-                        ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 18),
                         if (_error != null) ...[
                           Container(
                             padding: const EdgeInsets.all(12),
@@ -411,33 +354,4 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-class _FeaturePill extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _FeaturePill({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: RC.bg(Colors.white).withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: RC.bg(Colors.white12)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: RegaColors.gold, size: 18),
-          const SizedBox(width: 8),
-          Text(
-            tx(label),
-            style: TextStyle(color: RC.fg(Colors.white), fontSize: 12.5, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-}
 

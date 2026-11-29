@@ -8,18 +8,7 @@ mixin _DriversScreenUiTable on _DriversScreenStateAccess {
     final list = _s._filteredCouriers;
 
     return Container(
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth < AdminBreakpoints.phone) {
@@ -52,7 +41,7 @@ mixin _DriversScreenUiTable on _DriversScreenStateAccess {
                       children: [
                         // Table Headers
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                           decoration: BoxDecoration(
                             color: AdminSurfaces.of(context).mutedFill,
                             borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -101,7 +90,7 @@ mixin _DriversScreenUiTable on _DriversScreenStateAccess {
                                       ? () => _s._toggleCourierSelected(c.id)
                                       : null,
                                   child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                 child: Row(
                                   children: [
                                     if (_s._selectionMode)
@@ -130,7 +119,7 @@ mixin _DriversScreenUiTable on _DriversScreenStateAccess {
                                               style: TextStyle(
                                                 fontWeight: FontWeight.w800,
                                                 fontSize: 12.5,
-                                                color: RC.fg(Color(0xFF1E293B)),
+                                                color: AdminSurfaces.of(context).textPrimary,
                                               ),
                                             ),
                                           ),

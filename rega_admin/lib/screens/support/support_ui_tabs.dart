@@ -87,18 +87,7 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
   Widget _buildAdminStaffCard() {
     return Container(
       padding: EdgeInsets.all(_s._cardPad),
-      decoration: BoxDecoration(
-        color: _s._cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RC.bg(Color(0xFFF1F5F9))),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -328,18 +317,7 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
   Widget _buildAdminProfileCard() {
     return Container(
       padding: EdgeInsets.all(_s._cardPad),
-      decoration: BoxDecoration(
-        color: _s._cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RC.bg(Color(0xFFF1F5F9))),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -351,21 +329,12 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: RC.fg(Color(0xFF111827)),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: AdminSurfaces.of(context).textPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: RC.bg(Color(0xFFFFF7ED)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.person_rounded, color: RC.fg(Color(0xFFEA580C)), size: 20),
               ),
             ],
           ),
@@ -461,18 +430,7 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
   Widget _buildNotificationChannelsCard() {
     return Container(
       padding: EdgeInsets.all(_s._cardPad),
-      decoration: BoxDecoration(
-        color: _s._cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RC.bg(Color(0xFFF1F5F9))),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -484,21 +442,12 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: RC.fg(Color(0xFF111827)),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: AdminSurfaces.of(context).textPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: RC.bg(Color(0xFFFFF7ED)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.ring_volume_rounded, color: RC.fg(Color(0xFFEA580C)), size: 20),
               ),
             ],
           ),
@@ -506,7 +455,6 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
           _buildGatewayRow(
             title: tx('دەنگی ئاگادارکردنەوە لە وێبدا'),
             subtitle: tx('لێدانی زەنگ لە کاتی هاتنی داواکاریی نوێ'),
-            icon: Icons.volume_up_rounded,
             value: _s._notifySound,
             onChanged: (v) => setState(() => _s._notifySound = v),
           ),
@@ -514,7 +462,6 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
           _buildGatewayRow(
             title: tx('ئاگاداری کڕیارە نوێیەکان'),
             subtitle: tx('ئاگادارکردنەوە لە کاتی دروستکردنی هەژماری نوێ'),
-            icon: Icons.person_add_rounded,
             value: _s._notifyNewCustomer,
             onChanged: (v) => setState(() => _s._notifyNewCustomer = v),
           ),
@@ -522,7 +469,6 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
           _buildGatewayRow(
             title: tx('ئاگاداری نامەی کورت (SMS)'),
             subtitle: tx('ناردنی SMS بۆ داواکارییە هەستیارەکان'),
-            icon: Icons.sms_outlined,
             value: _s._notifySms,
             onChanged: (v) => setState(() => _s._notifySms = v),
           ),
@@ -530,7 +476,6 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
           _buildGatewayRow(
             title: tx('ئاگاداری کێشەی سیستەم'),
             subtitle: tx('ئاگاداری ڕاستەوخۆ لە کاتی لەکارکەوتن یان پەستانی بەرز'),
-            icon: Icons.warning_amber_rounded,
             value: _s._notifySystemAlert,
             onChanged: (v) => setState(() => _s._notifySystemAlert = v),
           ),
@@ -560,40 +505,17 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
         final isWide = constraints.maxWidth >= AdminBreakpoints.tablet;
         final stackBanner = constraints.maxWidth < 640;
 
-        final bannerIcon = Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: RC.bg(Color(0xFFEA580C)),
-            borderRadius: BorderRadius.circular(12),
+        final surfaces = AdminSurfaces.of(context);
+        final bannerTitle = Text(
+          tx('ڕێکخستنەکانی پارەدان و دەروازە داراییەکان'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.2,
+            color: surfaces.textPrimary,
           ),
-          child: Icon(Icons.payments_rounded, color: RC.fg(Colors.white), size: 26),
-        );
-        final bannerTextCol = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tx('ڕێکخستنەکانی پارەدان و دەروازە داراییەکان'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w900,
-                color: RC.fg(Color(0xFF0F172A)),
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              tx('دیاریکردنی کرێی گەیاندن، کۆمیسیۆنی فرۆشیاران، شێوازەکانی پارەدان و کاتی خولی پارەدان'),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: RC.fg(Color(0xFF64748B)),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
         );
         final bannerSaveBtn = ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
@@ -617,32 +539,19 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
             // Top Highlights Banner
             Container(
               padding: EdgeInsets.all(_s._cardPad),
-              decoration: BoxDecoration(
-                color: RC.bg(Color(0xFFFFF7ED)),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: RC.bg(Color(0xFFFFEDD5))),
-              ),
+              decoration: surfaces.cardDecoration(),
               child: stackBanner
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            bannerIcon,
-                            const SizedBox(width: 12),
-                            Expanded(child: bannerTextCol),
-                          ],
-                        ),
+                        bannerTitle,
                         const SizedBox(height: 12),
                         bannerSaveBtn,
                       ],
                     )
                   : Row(
                       children: [
-                        bannerIcon,
-                        const SizedBox(width: 16),
-                        Expanded(child: bannerTextCol),
+                        Expanded(child: bannerTitle),
                         const SizedBox(width: 12),
                         bannerSaveBtn,
                       ],
@@ -678,18 +587,7 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
   Widget _buildPaymentGatewaysCard() {
     return Container(
       padding: EdgeInsets.all(_s._cardPad),
-      decoration: BoxDecoration(
-        color: _s._cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RC.bg(Color(0xFFF1F5F9))),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -701,21 +599,12 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: RC.fg(Color(0xFF111827)),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: AdminSurfaces.of(context).textPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: RC.bg(Color(0xFFFFF7ED)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.account_balance_rounded, color: RC.fg(Color(0xFFEA580C)), size: 20),
               ),
             ],
           ),
@@ -724,7 +613,6 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
           _buildGatewayRow(
             title: tx('کاش لە کاتی گەیاندن (COD)'),
             subtitle: tx('تەنها شێوازی پارەدان چالاکە — پارە بە کاش لە کاتی ڕادەستکردن'),
-            icon: Icons.money_rounded,
             value: _s._enableCod,
             onChanged: null,
           ),
@@ -736,18 +624,7 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
   Widget _buildPayoutAndCurrencyCard() {
     return Container(
       padding: EdgeInsets.all(_s._cardPad),
-      decoration: BoxDecoration(
-        color: _s._cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RC.bg(Color(0xFFF1F5F9))),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -759,21 +636,12 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: RC.fg(Color(0xFF111827)),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: AdminSurfaces.of(context).textPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: RC.bg(Color(0xFFF1F5F9)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.currency_exchange_rounded, color: RC.fg(Color(0xFF334155)), size: 20),
               ),
             ],
           ),
@@ -972,18 +840,7 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
   Widget _buildSecurityPasswordCard() {
     return Container(
       padding: EdgeInsets.all(_s._cardPad),
-      decoration: BoxDecoration(
-        color: _s._cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: RC.bg(Color(0xFFF1F5F9))),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -995,21 +852,12 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: RC.fg(Color(0xFF111827)),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: AdminSurfaces.of(context).textPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: RC.bg(Color(0xFFFFF7ED)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.lock_outline_rounded, color: RC.fg(Color(0xFFEA580C)), size: 20),
               ),
             ],
           ),
@@ -1017,7 +865,6 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
           _buildGatewayRow(
             title: tx('سەلماندنی دوو قۆناغی (2FA)'),
             subtitle: tx('پاراستنی هەژماری ئەدمین لە ڕێگەی کۆدی کاتی'),
-            icon: Icons.phonelink_lock_rounded,
             value: _s._twoFactorAuth,
             onChanged: (v) => setState(() => _s._twoFactorAuth = v),
           ),
@@ -1025,7 +872,6 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
           _buildGatewayRow(
             title: tx('چوونەدەرەوەی خۆکار کاتی بێدەنگی'),
             subtitle: tx('چوونەدەرەوە لەدوای ١٥ خولەک بێچالاکی'),
-            icon: Icons.timer_outlined,
             value: _s._autoLogoutIdle,
             onChanged: (v) => setState(() => _s._autoLogoutIdle = v),
           ),
@@ -1089,7 +935,6 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
   Widget _buildGatewayRow({
     required String title,
     required String subtitle,
-    required IconData icon,
     required bool value,
     ValueChanged<bool>? onChanged,
   }) {
@@ -1097,16 +942,6 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: value ? RC.bg(Color(0xFFFFF7ED)) : RC.bg(Color(0xFFF1F5F9)),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: value ? RC.fg(Color(0xFFEA580C)) : RC.bg(Color(0xFF94A3B8)), size: 20),
-          ),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1118,7 +953,9 @@ mixin _SupportSettingsScreenUiTabs on _SupportSettingsScreenStateAccess {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: value ? RC.bg(Color(0xFF0F172A)) : RC.bg(Color(0xFF64748B)),
+                    color: value
+                        ? AdminSurfaces.of(context).textPrimary
+                        : AdminSurfaces.of(context).textSecondary,
                   ),
                 ),
                 const SizedBox(height: 2),

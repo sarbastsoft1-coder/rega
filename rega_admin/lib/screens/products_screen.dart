@@ -833,7 +833,8 @@ class _ProductsScreenState extends State<ProductsScreen>
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: titleSize,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
             color: AdminSurfaces.of(context).textPrimary,
           ),
         );
@@ -966,7 +967,7 @@ class _ProductsScreenState extends State<ProductsScreen>
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: RC.fg(const Color(0xFF64748B)),
+                    color: AdminSurfaces.of(context).textSecondary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1018,7 +1019,7 @@ class _ProductsScreenState extends State<ProductsScreen>
       decoration: BoxDecoration(
         color: surfaces.card,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
+        border: Border.all(color: AdminSurfaces.of(context).border),
       ),
       child: Wrap(
         spacing: 4,
@@ -1079,7 +1080,7 @@ class _ProductsScreenState extends State<ProductsScreen>
       decoration: BoxDecoration(
         color: surfaces.card,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
+        border: Border.all(color: AdminSurfaces.of(context).border),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<int?>(
@@ -1373,18 +1374,7 @@ class _ProductsScreenState extends State<ProductsScreen>
   Widget _buildProductsTableCard(List<Map<String, dynamic>> list) {
     final surfaces = AdminSurfaces.of(context);
     return Container(
-      decoration: BoxDecoration(
-        color: surfaces.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: surfaces.hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: surfaces.cardDecoration(),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final useCards = constraints.maxWidth < 720;
@@ -1600,9 +1590,9 @@ class _ProductsScreenState extends State<ProductsScreen>
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           _buildProductsKpiRow(),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
           _buildProductsFilterBar(),
           const SizedBox(height: 16),
           if (_loading)

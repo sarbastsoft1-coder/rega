@@ -25,9 +25,9 @@ class AdminBreakpoints {
   static const double contentMaxWidth = 1760;
 
   /// Sidebar sizes: icon rail, normal laptop, large monitor.
-  static const double sidebarRail = 76;
-  static const double sidebarNormal = 225;
-  static const double sidebarWide = 256;
+  static const double sidebarRail = 68;
+  static const double sidebarNormal = 232;
+  static const double sidebarWide = 252;
 
   static bool isLaptopOrWider(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= laptop;

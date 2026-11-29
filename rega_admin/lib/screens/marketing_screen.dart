@@ -229,7 +229,8 @@ class _MarketingScreenState extends State<MarketingScreen>
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: titleSize,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
             color: AdminSurfaces.of(context).textPrimary,
           ),
         );
@@ -284,7 +285,7 @@ class _MarketingScreenState extends State<MarketingScreen>
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
-            color: RC.fg(const Color(0xFF64748B)),
+            color: AdminSurfaces.of(context).textSecondary,
           ),
         ),
         const SizedBox(height: 6),
@@ -294,14 +295,14 @@ class _MarketingScreenState extends State<MarketingScreen>
           decoration: BoxDecoration(
             color: AdminSurfaces.of(context).card,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
+            border: Border.all(color: AdminSurfaces.of(context).border),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: value,
               isExpanded: true,
               isDense: true,
-              icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(const Color(0xFF64748B))),
+              icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: AdminSurfaces.of(context).textSecondary),
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
@@ -1745,8 +1746,8 @@ class _MarketingScreenState extends State<MarketingScreen>
               indicatorColor: RegaColors.orange,
               labelColor: RegaColors.orange,
               unselectedLabelColor: surfaces.textSecondary,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               dividerColor: surfaces.hairline,
               tabs: [
                 Tab(text: tx('کۆدەکانی داشکاندن (${_coupons.length})')),

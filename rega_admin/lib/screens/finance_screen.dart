@@ -226,11 +226,11 @@ class _FinanceScreenState extends State<FinanceScreen> {
             children: [
               // 1. Top Header Area (Matching Screenshot)
               _buildTopHeader(),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
               // 2. 4 Top KPI Metric Cards (Matching Screenshot)
               _buildKPICardsRow(),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
               // 3. Middle Section: 3 Charts Row (Horizontal Bars, Donut, Dual Axis Line)
               _buildMiddleChartsRow(),
@@ -264,8 +264,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
+                fontSize: constraints.maxWidth < AdminBreakpoints.phone ? 18 : 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
                 color: AdminSurfaces.of(context).textPrimary,
               ),
             ),
@@ -375,14 +376,14 @@ class _FinanceScreenState extends State<FinanceScreen> {
       decoration: BoxDecoration(
         color: AdminSurfaces.of(context).card,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
+        border: Border.all(color: AdminSurfaces.of(context).border),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: value,
           isExpanded: true,
           isDense: true,
-          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(const Color(0xFF64748B))),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: AdminSurfaces.of(context).textSecondary),
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,

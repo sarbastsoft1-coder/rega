@@ -8,31 +8,16 @@ mixin _DriversScreenUiHeader on _DriversScreenStateAccess {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 860;
-        final titleWidget = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppStrings.tr('drivers_title', widget.lang),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: constraints.maxWidth < 400 ? 18 : 22,
-                fontWeight: FontWeight.w900,
-                color: AdminSurfaces.of(context).textPrimary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              AppStrings.tr('drivers_subtitle', widget.lang),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AdminSurfaces.of(context).textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+        final titleWidget = Text(
+          AppStrings.tr('drivers_title', widget.lang),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: constraints.maxWidth < 400 ? 18 : 22,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+            color: AdminSurfaces.of(context).textPrimary,
+          ),
         );
 
         final topActions = AdminTopBarRow(

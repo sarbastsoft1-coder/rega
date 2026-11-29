@@ -316,129 +316,77 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
 
     return Column(
       children: [
-        // Top Vendor Hub Brand Header (Froshyar Style)
         LayoutBuilder(
           builder: (context, constraints) {
             final isPhone = constraints.maxWidth < AdminBreakpoints.phone;
             final compactHeader = constraints.maxWidth < 680;
             final padH = AdminBreakpoints.pagePadH(context);
+            final surfaces = AdminSurfaces.of(context);
 
-            final brandRow = Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+            final titleRow = Row(
               children: [
-                Container(
-                  padding: EdgeInsets.all(isPhone ? 8 : 10),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 1.2),
+                Flexible(
+                  child: Text(
+                    tx('REGA FROSHYAR'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: surfaces.textPrimary,
+                      fontSize: isPhone ? 18 : 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                    ),
                   ),
-                  child: Icon(Icons.storefront_rounded, color: Colors.white, size: isPhone ? 22 : 26),
                 ),
-                SizedBox(width: isPhone ? 10 : 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            tx('REGA FROSHYAR'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: isPhone ? 15 : 17,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: RC.bg(Color(0xFF10B981)),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  tx('${_kpis['online_stores'] ?? 0} ئۆنلاین'),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: surfaces.successSoft,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    tx('${_kpis['online_stores'] ?? 0} ئۆنلاین'),
+                    style: TextStyle(
+                      color: RC.fg(const Color(0xFF16A34A)),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ],
             );
 
-            final syncBtn = FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.2),
-                foregroundColor: Colors.white,
-                padding: EdgeInsets.symmetric(horizontal: isPhone ? 12 : 14, vertical: isPhone ? 8 : 10),
+            final syncBtn = OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: surfaces.textPrimary,
+                side: BorderSide(color: surfaces.border),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.symmetric(horizontal: isPhone ? 10 : 12, vertical: 8),
               ),
               onPressed: () => _load(),
-              icon: const Icon(Icons.sync_rounded, size: 17),
+              icon: const Icon(Icons.sync_rounded, size: 16),
               label: Text(tx('هاوکاتکردنی داتا'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
             );
 
             return Container(
               width: double.infinity,
-              margin: EdgeInsets.fromLTRB(padH, isPhone ? 10 : 16, padH, 0),
-              padding: EdgeInsets.symmetric(horizontal: isPhone ? 14 : 22, vertical: isPhone ? 12 : 16),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [RC.bg(Color(0xFFEA580C)), RC.bg(Color(0xFFC2410C))],
-                  begin: AlignmentDirectional.centerStart,
-                  end: AlignmentDirectional.centerEnd,
-                ),
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: RC.bg(Color(0xFFEA580C)).withValues(alpha: 0.28),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
+              margin: EdgeInsets.fromLTRB(padH, isPhone ? 8 : 12, padH, 0),
+              padding: EdgeInsets.symmetric(horizontal: isPhone ? 12 : 16, vertical: isPhone ? 10 : 12),
+              decoration: surfaces.cardDecoration(radius: 14),
               child: compactHeader
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        brandRow,
-                        const SizedBox(height: 10),
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: syncBtn,
-                        ),
+                        titleRow,
+                        const SizedBox(height: 8),
+                        Align(alignment: AlignmentDirectional.centerEnd, child: syncBtn),
                       ],
                     )
                   : Row(
                       children: [
-                        Expanded(child: brandRow),
-                        const SizedBox(width: 14),
+                        Expanded(child: titleRow),
+                        const SizedBox(width: 12),
                         syncBtn,
                       ],
                     ),

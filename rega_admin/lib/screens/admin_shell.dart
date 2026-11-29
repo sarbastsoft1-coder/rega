@@ -59,7 +59,6 @@ class _AdminShellState extends State<AdminShell> {
   late int _selectedIndex;
   int _pendingOrdersBadge = 0;
   int _onlineStoresBadge = 0;
-  int _customersBadge = 0;
   int _onlineDriversBadge = 0;
   int _openTicketsBadge = 0;
   /// Bumped on manual refresh so the active screen remounts and reloads live API data.
@@ -188,7 +187,6 @@ class _AdminShellState extends State<AdminShell> {
         setState(() {
           _pendingOrdersBadge = dash.pendingOrders;
           _onlineStoresBadge = dash.onlineStores;
-          _customersBadge = dash.totalCustomers;
           _onlineDriversBadge = dash.onlineDrivers;
           _openTicketsBadge = dash.openTickets;
         });
@@ -307,6 +305,36 @@ class _AdminShellState extends State<AdminShell> {
     return _hubOverlay == _HubOverlay.none && _selectedIndex == leaf.tabIndex;
   }
 
+  int _badgeForLeaf(_NavLeaf leaf) {
+    if (leaf.hub != null) return 0;
+    switch (leaf.tabIndex) {
+      case 1:
+      case 2:
+        return _pendingOrdersBadge;
+      case 3:
+        return _onlineDriversBadge;
+      case 6:
+        return _onlineStoresBadge;
+      case 10:
+        return _openTicketsBadge;
+      default:
+        return 0;
+    }
+  }
+
+  String _activePageTitle() {
+    if (_hubOverlay == _HubOverlay.vendor) {
+      return AppStrings.tr('nav_vendor_hub', widget.lang);
+    }
+    if (_hubOverlay == _HubOverlay.delivery) {
+      return AppStrings.tr('nav_delivery_hub', widget.lang);
+    }
+    for (final leaf in _railLeaves()) {
+      if (leaf.tabIndex == _selectedIndex) return leaf.label;
+    }
+    return AppStrings.tr('nav_dashboard', widget.lang);
+  }
+
   void _activateLeaf(_NavLeaf leaf, {required bool isDrawer, required BuildContext ctx}) {
     if (leaf.hub != null) {
       _openHub(leaf.hub!);
@@ -314,6 +342,12 @@ class _AdminShellState extends State<AdminShell> {
       _selectTab(leaf.tabIndex!);
     }
     if (isDrawer) Navigator.pop(ctx);
+  }
+
+  String _formatBadge(int count) {
+    if (count <= 0) return '';
+    if (count > 99) return '99+';
+    return '$count';
   }
 
   Widget _buildActiveScreen() {
@@ -408,124 +442,194 @@ class _AdminShellState extends State<AdminShell> {
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       width: width,
-      color: RegaColors.sidebarBg,
+      decoration: const BoxDecoration(
+        color: RegaColors.sidebarBg,
+        border: BorderDirectional(
+          end: BorderSide(color: RegaColors.sidebarDivider, width: 1),
+        ),
+      ),
       child: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: EdgeInsets.only(top: rail ? 18 : 22, bottom: rail ? 12 : 16),
-              child: Column(
-                children: [
-                  Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      const Icon(
-                        Icons.location_on_rounded,
-                        size: 36,
-                        color: Color(0xFFFF5722),
-                      ),
-                      Positioned(
-                        top: 8,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: const BoxDecoration(
-                            color: RegaColors.sidebarBg,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (!rail) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      tx('REGA'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                        letterSpacing: 1.4,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+            _buildSidebarBrand(rail: rail),
             Expanded(
               child: rail
                   ? _buildRailNav(isDrawer: isDrawer)
                   : _buildGroupedNav(isDrawer: isDrawer),
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(rail ? 10 : 14, 6, rail ? 10 : 14, 16),
-              child: rail
-                  ? Tooltip(
-                      message: AppStrings.tr('logout', widget.lang),
-                      child: IconButton(
-                        onPressed: widget.onLogout,
-                        icon: Icon(
-                          Icons.logout_rounded,
-                          size: 20,
-                          color: Colors.white.withValues(alpha: 0.65),
-                        ),
-                      ),
-                    )
-                  : Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: widget.onLogout,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          child: Text(
-                            AppStrings.tr('logout', widget.lang),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white.withValues(alpha: 0.65),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-            ),
+            _buildSidebarFooter(rail: rail),
           ],
         ),
       ),
     );
   }
 
+  Widget _buildSidebarBrand({required bool rail}) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        rail ? 12 : 16,
+        rail ? 16 : 18,
+        rail ? 12 : 16,
+        rail ? 12 : 14,
+      ),
+      decoration: const BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: RegaColors.sidebarDivider, width: 1),
+        ),
+      ),
+      child: rail
+          ? Center(
+              child: _SidebarLogoMark(size: 34),
+            )
+          : Row(
+              children: [
+                const _SidebarLogoMark(size: 36),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    tx('REGA'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'NotoKufiArabic',
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 16,
+                      letterSpacing: 1.6,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildSidebarFooter({required bool rail}) {
+    final logoutLabel = AppStrings.tr('logout', widget.lang);
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(rail ? 10 : 12, 10, rail ? 10 : 12, 14),
+      decoration: const BoxDecoration(
+        border: Border(
+          top: BorderSide(color: RegaColors.sidebarDivider, width: 1),
+        ),
+      ),
+      child: rail
+          ? Tooltip(
+              message: logoutLabel,
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: widget.onLogout,
+                  hoverColor: RegaColors.sidebarHover,
+                  child: const SizedBox(
+                    height: 40,
+                    child: Icon(
+                      Icons.logout_rounded,
+                      size: 19,
+                      color: Color(0xB3FFFFFF),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: widget.onLogout,
+                hoverColor: RegaColors.sidebarHover,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.logout_rounded,
+                        size: 18,
+                        color: Color(0xB3FFFFFF),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          logoutLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'NotoKufiArabic',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xB3FFFFFF),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
   Widget _buildRailNav({required bool isDrawer}) {
     final leaves = _railLeaves();
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       itemCount: leaves.length,
       itemBuilder: (ctx, i) {
         final leaf = leaves[i];
         final active = _isLeafActive(leaf);
+        final badge = _badgeForLeaf(leaf);
         return Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Tooltip(
             message: leaf.label,
             preferBelow: false,
             child: Material(
-              color: active ? RegaColors.orange : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
+              color: active ? RegaColors.sidebarActiveSoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
               child: InkWell(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
+                hoverColor: RegaColors.sidebarHover,
                 onTap: () => _activateLeaf(leaf, isDrawer: isDrawer, ctx: ctx),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                  child: Center(
-                    child: Icon(
-                      leaf.icon,
-                      size: 20,
-                      color: active ? Colors.white : Colors.white.withValues(alpha: 0.72),
-                    ),
+                child: SizedBox(
+                  height: 42,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (active)
+                        const PositionedDirectional(
+                          start: 0,
+                          top: 10,
+                          bottom: 10,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: RegaColors.orange,
+                              borderRadius: BorderRadiusDirectional.horizontal(
+                                end: Radius.circular(3),
+                              ),
+                            ),
+                            child: SizedBox(width: 3),
+                          ),
+                        ),
+                      Icon(
+                        leaf.icon,
+                        size: 20,
+                        color: active
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.68),
+                      ),
+                      if (badge > 0)
+                        PositionedDirectional(
+                          top: 6,
+                          end: 8,
+                          child: _NavBadgeChip(count: badge, compact: true),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -539,7 +643,7 @@ class _AdminShellState extends State<AdminShell> {
   Widget _buildGroupedNav({required bool isDrawer}) {
     final sections = _buildNavSections();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       children: [
         for (final section in sections) ...[
           if (section.isSingle)
@@ -550,7 +654,7 @@ class _AdminShellState extends State<AdminShell> {
               for (final child in section.children)
                 _buildNavLeafTile(child, isDrawer: isDrawer, indent: true),
           ],
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
         ],
       ],
     );
@@ -560,30 +664,32 @@ class _AdminShellState extends State<AdminShell> {
     final expanded = _expandedGroups.contains(section.id);
     final hasActiveChild = section.children.any(_isLeafActive);
     return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      padding: const EdgeInsets.only(top: 4, bottom: 2),
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
+          hoverColor: RegaColors.sidebarHover,
           onTap: () => _toggleGroup(section.id!),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     section.title!,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
+                      fontFamily: 'NotoKufiArabic',
                       fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.2,
-                      height: 1.25,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.3,
+                      height: 1.2,
                       color: hasActiveChild
-                          ? Colors.white.withValues(alpha: 0.95)
-                          : Colors.white.withValues(alpha: 0.55),
+                          ? Colors.white.withValues(alpha: 0.92)
+                          : Colors.white.withValues(alpha: 0.48),
                     ),
                   ),
                 ),
@@ -592,8 +698,8 @@ class _AdminShellState extends State<AdminShell> {
                   duration: const Duration(milliseconds: 180),
                   child: Icon(
                     Icons.expand_more_rounded,
-                    size: 18,
-                    color: Colors.white.withValues(alpha: 0.45),
+                    size: 16,
+                    color: Colors.white.withValues(alpha: 0.40),
                   ),
                 ),
               ],
@@ -610,31 +716,77 @@ class _AdminShellState extends State<AdminShell> {
     required bool indent,
   }) {
     final active = _isLeafActive(leaf);
+    final badge = _badgeForLeaf(leaf);
+    final badgeText = _formatBadge(badge);
     return Padding(
-      padding: EdgeInsets.only(bottom: 2, left: indent ? 4 : 0, right: indent ? 0 : 0),
+      padding: EdgeInsetsDirectional.only(
+        bottom: 2,
+        start: indent ? 2 : 0,
+      ),
       child: Material(
-        color: active ? RegaColors.orange : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
+        color: active ? RegaColors.sidebarActiveSoft : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
+          hoverColor: RegaColors.sidebarHover,
           onTap: () => _activateLeaf(leaf, isDrawer: isDrawer, ctx: context),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: indent ? 14 : 12,
-              vertical: 10,
-            ),
-            child: Text(
-              leaf.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: active ? FontWeight.w800 : FontWeight.w500,
-                color: active
-                    ? Colors.white
-                    : Colors.white.withValues(alpha: 0.88),
+          child: Stack(
+            children: [
+              if (active)
+                const PositionedDirectional(
+                  start: 0,
+                  top: 8,
+                  bottom: 8,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: RegaColors.orange,
+                      borderRadius: BorderRadiusDirectional.horizontal(
+                        end: Radius.circular(3),
+                      ),
+                    ),
+                    child: SizedBox(width: 3),
+                  ),
+                ),
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  indent ? 12 : 10,
+                  9,
+                  10,
+                  9,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      leaf.icon,
+                      size: 18,
+                      color: active
+                          ? Colors.white
+                          : Colors.white.withValues(alpha: 0.70),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        leaf.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'NotoKufiArabic',
+                          fontSize: 13,
+                          fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+                          color: active
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.88),
+                        ),
+                      ),
+                    ),
+                    if (badgeText.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      _NavBadgeChip(count: badge),
+                    ],
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -669,11 +821,11 @@ class _AdminShellState extends State<AdminShell> {
             Expanded(
               child: Column(
                 children: [
-                  // Sticky chrome: always visible language + theme + refresh on all sizes.
+                  // Sticky chrome: page title + language + theme + refresh.
                   Container(
-                    height: isPhone ? 48 : 58,
+                    height: isPhone ? 48 : 52,
                     padding: EdgeInsets.symmetric(
-                      horizontal: isPhone ? 4 : 14,
+                      horizontal: isPhone ? 6 : 12,
                     ),
                     decoration: BoxDecoration(
                       color: surfaceColor,
@@ -693,6 +845,8 @@ class _AdminShellState extends State<AdminShell> {
                             ),
                             icon: Icon(
                               sidebarCollapsed ? Icons.menu_rounded : Icons.menu_open_rounded,
+                              size: 22,
+                              color: surfaces.textSecondary,
                             ),
                             onPressed: () => setState(
                               () => _sidebarCollapsedPref = !sidebarCollapsed,
@@ -709,18 +863,22 @@ class _AdminShellState extends State<AdminShell> {
                                 minWidth: isTightPhone ? 36 : 40,
                                 minHeight: 40,
                               ),
-                              icon: const Icon(Icons.menu_rounded),
+                              icon: Icon(
+                                Icons.menu_rounded,
+                                color: surfaces.textSecondary,
+                              ),
                               onPressed: () => Scaffold.of(ctx).openDrawer(),
                             ),
                           ),
                         Expanded(
                           child: Text(
-                            AppStrings.tr('kalar_hub', widget.lang),
+                            _activePageTitle(),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
+                              fontFamily: 'NotoKufiArabic',
                               fontWeight: FontWeight.w800,
-                              fontSize: isPhone ? 11 : 13,
+                              fontSize: isPhone ? 13 : 15,
                               color: surfaces.textPrimary,
                             ),
                           ),
@@ -746,7 +904,11 @@ class _AdminShellState extends State<AdminShell> {
                                   height: 18,
                                   child: CircularProgressIndicator(strokeWidth: 2),
                                 )
-                              : const Icon(Icons.sync_rounded, size: 20),
+                              : Icon(
+                                  Icons.sync_rounded,
+                                  size: 20,
+                                  color: surfaces.textSecondary,
+                                ),
                         ),
                       ],
                     ),
@@ -819,4 +981,93 @@ class _NavSection {
       _NavSection._(id: id, title: title, children: children);
 
   bool get isSingle => single != null;
+}
+
+class _SidebarLogoMark extends StatelessWidget {
+  final double size;
+
+  const _SidebarLogoMark({required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: RegaColors.sidebarCard,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: RegaColors.sidebarDivider),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(5),
+        child: Image.asset(
+          'assets/logo.png',
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => const Icon(
+            Icons.local_shipping_rounded,
+            size: 18,
+            color: RegaColors.orange,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavBadgeChip extends StatelessWidget {
+  final int count;
+  final bool compact;
+
+  const _NavBadgeChip({
+    required this.count,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (count <= 0) return const SizedBox.shrink();
+    final label = count > 99 ? '99+' : '$count';
+    if (compact) {
+      return Container(
+        constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        decoration: BoxDecoration(
+          color: RegaColors.orange,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontFamily: 'NotoKufiArabic',
+              color: Colors.white,
+              fontSize: 8,
+              fontWeight: FontWeight.w800,
+              height: 1.1,
+            ),
+          ),
+        ),
+      );
+    }
+    return Container(
+      constraints: const BoxConstraints(minWidth: 20, minHeight: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: RegaColors.orange,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontFamily: 'NotoKufiArabic',
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          height: 1.15,
+        ),
+      ),
+    );
+  }
 }

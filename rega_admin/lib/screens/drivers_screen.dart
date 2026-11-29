@@ -1701,7 +1701,7 @@ class _DriversScreenState extends State<DriversScreen> with _DriversScreenStateA
     return Directionality(
       textDirection: widget.lang == 'en' ? TextDirection.ltr : TextDirection.rtl,
       child: Container(
-        color: RC.bg(Color(0xFFF8F9FA)),
+        color: AdminSurfaces.of(context).canvas,
         child: SingleChildScrollView(
           padding: EdgeInsets.symmetric(horizontal: AdminBreakpoints.pagePadH(context), vertical: 16),
           child: Column(

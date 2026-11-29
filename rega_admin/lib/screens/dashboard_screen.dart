@@ -290,7 +290,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
         body: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: padH, vertical: 16),
+          padding: EdgeInsets.symmetric(horizontal: padH, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -300,15 +300,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   padding: EdgeInsets.symmetric(vertical: 4),
                   child: LinearProgressIndicator(
                     minHeight: 2,
-                    color: Color(0xFF113E2E),
+                    color: RegaColors.orange,
                     backgroundColor: Colors.transparent,
                   ),
                 ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
               _buildKPICardsRow(),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
               _buildMiddleCardsRow(),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
               _buildLatestOrdersCard(),
             ],
           ),
@@ -325,14 +325,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 820;
         final phone = constraints.maxWidth < AdminBreakpoints.phone;
+        final surfaces = AdminSurfaces.of(context);
 
         final title = Text(
           AppStrings.tr('dashboard_title', widget.lang),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: phone ? 18 : 22,
+            fontSize: phone ? 18 : 20,
             fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-            color: Theme.of(context).colorScheme.onSurface,
+            letterSpacing: -0.2,
+            height: 1.15,
+            color: surfaces.textPrimary,
           ),
         );
 
@@ -351,7 +355,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Align(alignment: AlignmentDirectional.centerEnd, child: topActions),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               title,
             ],
           );
@@ -360,7 +364,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               title,
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Align(alignment: AlignmentDirectional.centerEnd, child: topActions),
             ],
           );
@@ -491,7 +495,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: SizedBox(height: chartH, child: _buildChartCard())),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(child: SizedBox(height: chartH, child: _buildMapCard())),
             ],
           );
@@ -500,8 +504,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(height: phone ? 260.0 : chartH, child: _buildMapCard()),
-            const SizedBox(height: 14),
+            SizedBox(height: phone ? 240.0 : chartH, child: _buildMapCard()),
+            const SizedBox(height: 12),
             SizedBox(height: chartH, child: _buildChartCard()),
           ],
         );
@@ -512,20 +516,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildMapCard() {
     final surfaces = AdminSurfaces.of(context);
     return Container(
-      decoration: BoxDecoration(
-        color: surfaces.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: surfaces.border),
-      ),
+      decoration: surfaces.cardDecoration(radius: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
             child: Text(
               AppStrings.tr('dashboard_delivery_map', widget.lang),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w800,
                 color: surfaces.textPrimary,
               ),
@@ -574,14 +576,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final narrow = cardC.maxWidth < 460 ||
             MediaQuery.sizeOf(context).width < AdminBreakpoints.phone;
         return Container(
-          decoration: BoxDecoration(
-            color: surfaces.card,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: surfaces.border),
-          ),
+          decoration: surfaces.cardDecoration(radius: 12),
           padding: EdgeInsets.symmetric(
-            horizontal: narrow ? 12 : 18,
-            vertical: 12,
+            horizontal: narrow ? 12 : 14,
+            vertical: 10,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -600,7 +598,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       Text(
                         AppStrings.tr('dashboard_order_activity', widget.lang),
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                           color: surfaces.textPrimary,
                         ),
@@ -645,7 +643,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -830,31 +828,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
           color: surfaces.textSecondary,
         );
     return Container(
-      decoration: BoxDecoration(
-        color: surfaces.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: surfaces.border),
-      ),
+      decoration: surfaces.cardDecoration(radius: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: MediaQuery.sizeOf(context).width < AdminBreakpoints.phone ? 12 : 16,
-              vertical: 14,
+              horizontal: MediaQuery.sizeOf(context).width < AdminBreakpoints.phone ? 12 : 14,
+              vertical: 10,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
                   AppStrings.tr('dashboard_recent_orders', widget.lang),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w800,
                     color: surfaces.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -906,7 +902,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Column(
                       children: [
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           child: Row(
                             children: [
                               Expanded(flex: 2, child: Text(AppStrings.tr('col_order', widget.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: headerStyle())),
@@ -1054,7 +1050,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: surfaces.hairline)),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Row(
           children: [
             Expanded(

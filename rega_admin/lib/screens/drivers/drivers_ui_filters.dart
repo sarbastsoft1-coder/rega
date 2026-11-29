@@ -13,7 +13,6 @@ mixin _DriversScreenUiFilters on _DriversScreenStateAccess {
       children: [
         // Date Dropdown: 'ئەمڕۆ'
         _buildDropdownPill(
-          icon: Icons.calendar_today_outlined,
           value: _s._selectedDate,
           items: [
             'today',
@@ -30,7 +29,6 @@ mixin _DriversScreenUiFilters on _DriversScreenStateAccess {
           onChanged: (v) => setState(() => _s._selectedDate = v ?? 'today'),
         ),
         _buildDropdownPill(
-          icon: Icons.location_on_outlined,
           value: _s._selectedCity,
           items: ['all', ...AppStrings.knownCitiesKu],
           labels: [
@@ -40,7 +38,6 @@ mixin _DriversScreenUiFilters on _DriversScreenStateAccess {
           onChanged: (v) => setState(() => _s._selectedCity = v ?? 'all'),
         ),
         _buildDropdownPill(
-          icon: Icons.filter_list_rounded,
           value: _s._selectedStatus,
           items: const ['all', 'active', 'on_the_way', 'offline'],
           labels: [
@@ -56,48 +53,38 @@ mixin _DriversScreenUiFilters on _DriversScreenStateAccess {
   }
 
   Widget _buildDropdownPill({
-    required IconData icon,
     required String value,
     required List<String> items,
     List<String>? labels,
     required ValueChanged<String?> onChanged,
   }) {
+    final surfaces = AdminSurfaces.of(context);
     return Container(
-      constraints: const BoxConstraints(minHeight: 38),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      constraints: const BoxConstraints(minHeight: 38, minWidth: 140),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
+        color: surfaces.card,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: RC.bg(Color(0xFFE2E8F0))),
+        border: Border.all(color: surfaces.border),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: value,
           isDense: true,
-          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(Color(0xFF64748B))),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: surfaces.textSecondary),
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: AdminSurfaces.of(context).textPrimary,
+            color: surfaces.textPrimary,
           ),
           items: [
             for (var i = 0; i < items.length; i++)
               DropdownMenuItem<String>(
                 value: items[i],
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 15, color: RC.fg(Color(0xFF64748B))),
-                    const SizedBox(width: 6),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 160),
-                      child: Text(
-                        tx(labels != null && i < labels.length ? labels[i] : items[i]),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  tx(labels != null && i < labels.length ? labels[i] : items[i]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
           ],
