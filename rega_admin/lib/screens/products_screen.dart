@@ -6,6 +6,7 @@ import '../core/localization/app_strings.dart';
 import '../core/services/media_pick_service.dart';
 import '../core/theme/admin_breakpoints.dart';
 import '../core/theme/app_theme.dart';
+import '../widgets/admin_top_header.dart';
 import '../widgets/bulk_delete_bar.dart';
 import '../widgets/common_widgets.dart';
 import 'store_menu_categories_screen.dart';
@@ -29,6 +30,7 @@ class _ProductsScreenState extends State<ProductsScreen>
   final _searchCtrl = TextEditingController();
   int? _storeFilter;
   bool _onlyDiscounted = false;
+  String _selectedAvailability = 'all'; // all | active | inactive
   bool _loading = true;
   String? _error;
   List<dynamic> _products = [];
@@ -106,6 +108,43 @@ class _ProductsScreenState extends State<ProductsScreen>
       .whereType<int>()
       .toList();
 
+  String _d(dynamic v) => AppStrings.digits(v, widget.lang);
+
+  bool _productHasDiscount(Map<String, dynamic> p) {
+    final price = (p['price'] as num?)?.toInt() ?? 0;
+    final disc = (p['discount_price'] as num?)?.toInt();
+    return disc != null && disc > 0 && disc < price;
+  }
+
+  List<Map<String, dynamic>> get _filteredProducts {
+    return _products
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((p) {
+          if (_selectedAvailability == 'active' && p['is_available'] != true) {
+            return false;
+          }
+          if (_selectedAvailability == 'inactive' && p['is_available'] == true) {
+            return false;
+          }
+          return true;
+        })
+        .toList();
+  }
+
+  List<int> get _filteredProductIds =>
+      _filteredProducts.map((p) => p['id']).whereType<int>().toList();
+
+  int get _kpiTotalProducts => _products.length;
+
+  int get _kpiAvailableProducts =>
+      _products.where((p) => (p as Map)['is_available'] == true).length;
+
+  int get _kpiUnavailableProducts => _kpiTotalProducts - _kpiAvailableProducts;
+
+  int get _kpiDiscountedProducts =>
+      _products.where((p) => _productHasDiscount(Map<String, dynamic>.from(p as Map))).length;
+
   void _toggleSelectionMode() {
     setState(() {
       _selectionMode = !_selectionMode;
@@ -123,7 +162,7 @@ class _ProductsScreenState extends State<ProductsScreen>
   void _selectAllProducts() {
     setState(() => _selectedIds
       ..clear()
-      ..addAll(_productIds));
+      ..addAll(_filteredProductIds));
   }
 
   void _toggleProductSelected(int id) {
@@ -780,395 +819,803 @@ class _ProductsScreenState extends State<ProductsScreen>
     );
   }
 
-  Widget _buildItemsTab() {
-    final padH = AdminBreakpoints.pagePadH(context);
+  Widget _buildProductsTopHeader() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final contentW = (constraints.maxWidth - padH * 2).clamp(220.0, constraints.maxWidth);
-        final phone = contentW < AdminBreakpoints.phone;
-        final fieldWidth = phone ? contentW : 260.0;
-        final storeFieldWidth = phone ? contentW : 220.0;
-        final cols = contentW < 540
-            ? 1
-            : (contentW < 900 ? 2 : (contentW < 1280 ? 3 : 4));
+        final w = constraints.maxWidth;
+        final isCompact = w < AdminBreakpoints.headerCompact;
+        final isNarrow = w < 960;
+        final titleSize = w < 400 ? 18.0 : 22.0;
 
-        return CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        final titleBlock = Text(
+          AppStrings.tr('nav_vendor_items', widget.lang),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: titleSize,
+            fontWeight: FontWeight.w900,
+            color: AdminSurfaces.of(context).textPrimary,
+          ),
+        );
+
+        final topActions = AdminTopBarRow(
+          searchCtrl: _searchCtrl,
+          hintText: AppStrings.tr('search_vendor_items', widget.lang),
+          onSearchChanged: (_) => _load(),
+        );
+
+        if (isCompact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              topActions,
+              const SizedBox(height: 12),
+              titleBlock,
+            ],
+          );
+        }
+        if (isNarrow) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              titleBlock,
+              const SizedBox(height: 12),
+              topActions,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: titleBlock),
+            const SizedBox(width: 12),
+            Flexible(child: topActions),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildProductsKpiRow() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pad = AdminBreakpoints.pagePadH(context);
+        final screenW = MediaQuery.sizeOf(context).width;
+        final width = constraints.maxWidth.isFinite && constraints.maxWidth > 0
+            ? constraints.maxWidth
+            : (screenW - pad * 2).clamp(280.0, screenW);
+        final gap = adminKpiGap(width);
+        final cols = adminKpiCols(width);
+        final cardW = AdminBreakpoints.cardWidth(width, cols, gap);
+
+        Widget cell({
+          required String title,
+          required String value,
+          required IconData icon,
+          required Color iconBg,
+          required Color iconColor,
+        }) {
+          return SizedBox(
+            width: cardW,
+            child: AdminKpiTile(
+              title: title,
+              value: value,
+              icon: icon,
+              iconBg: iconBg,
+              iconColor: iconColor,
+            ),
+          );
+        }
+
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            cell(
+              title: AppStrings.tr('nav_vendor_items', widget.lang),
+              value: _d(_kpiTotalProducts),
+              icon: Icons.fastfood_rounded,
+              iconBg: RC.bg(const Color(0xFFFFEDD5)),
+              iconColor: RC.fg(const Color(0xFFEA580C)),
+            ),
+            cell(
+              title: AppStrings.tr('item_available', widget.lang),
+              value: _d(_kpiAvailableProducts),
+              icon: Icons.check_circle_outline_rounded,
+              iconBg: RC.bg(const Color(0xFFDCFCE7)),
+              iconColor: RC.fg(const Color(0xFF16A34A)),
+            ),
+            cell(
+              title: AppStrings.tr('item_unavailable', widget.lang),
+              value: _d(_kpiUnavailableProducts),
+              icon: Icons.pause_circle_outline_rounded,
+              iconBg: RC.bg(const Color(0xFFFEE2E2)),
+              iconColor: RC.fg(const Color(0xFFDC2626)),
+            ),
+            cell(
+              title: AppStrings.tr('only_discounted', widget.lang),
+              value: _d(_kpiDiscountedProducts),
+              icon: Icons.local_offer_outlined,
+              iconBg: RC.bg(const Color(0xFFFFEDD5)),
+              iconColor: RC.fg(const Color(0xFFEA580C)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildProductsFilterBar() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final gap = 12.0;
+        final cols = w < 480 ? 1 : (w < 800 ? 2 : 3);
+        final itemWidth = cols == 1 ? w : AdminBreakpoints.cardWidth(w, cols, gap);
+
+        Widget filterField({required String label, required Widget child}) {
+          return SizedBox(
+            width: itemWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tx(label),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: RC.fg(const Color(0xFF64748B)),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                child,
+              ],
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                filterField(
+                  label: AppStrings.tr('status', widget.lang),
+                  child: _buildAvailabilityStatusPills(),
+                ),
+                filterField(
+                  label: AppStrings.tr('filter_by_vendor', widget.lang),
+                  child: _buildStoreDropdownPill(),
+                ),
+                filterField(
+                  label: AppStrings.tr('only_discounted', widget.lang),
+                  child: _buildDiscountedToggleChip(),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildAvailabilityStatusPills() {
+    final surfaces = AdminSurfaces.of(context);
+    const options = ['all', 'active', 'inactive'];
+    final labels = [
+      AppStrings.tr('all_statuses', widget.lang),
+      AppStrings.tr('item_available', widget.lang),
+      AppStrings.tr('item_unavailable', widget.lang),
+    ];
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: surfaces.card,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
+      ),
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (var i = 0; i < options.length; i++)
+            _buildFilterPill(
+              selected: _selectedAvailability == options[i],
+              label: labels[i],
+              onTap: () => setState(() => _selectedAvailability = options[i]),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterPill({
+    required bool selected,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? RC.bg(const Color(0xFFFFEDD5)) : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            border: selected
+                ? Border.all(color: RC.bg(const Color(0xFFEA580C)).withValues(alpha: 0.35))
+                : null,
+          ),
+          child: Text(
+            tx(label),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: selected
+                  ? RC.fg(const Color(0xFFEA580C))
+                  : AdminSurfaces.of(context).textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStoreDropdownPill() {
+    final surfaces = AdminSurfaces.of(context);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: surfaces.card,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<int?>(
+          value: _storeFilter,
+          isExpanded: true,
+          isDense: true,
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(const Color(0xFF64748B))),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: surfaces.textPrimary,
+          ),
+          items: [
+            DropdownMenuItem<int?>(
+              value: null,
+              child: Text(
+                tx(AppStrings.tr('all_vendors', widget.lang)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            ..._stores.map((s) {
+              final m = s as Map<String, dynamic>;
+              return DropdownMenuItem<int?>(
+                value: m['id'] as int,
+                child: Text(
+                  tx(m['name_ku']?.toString() ?? ''),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              );
+            }),
+          ],
+          onChanged: (v) {
+            setState(() => _storeFilter = v);
+            _load();
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDiscountedToggleChip() {
+    final surfaces = AdminSurfaces.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          setState(() => _onlyDiscounted = !_onlyDiscounted);
+          _load();
+        },
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: _onlyDiscounted
+                ? RC.bg(const Color(0xFFFEE2E2))
+                : surfaces.card,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: _onlyDiscounted
+                  ? RC.bg(const Color(0xFFDC2626)).withValues(alpha: 0.35)
+                  : RC.bg(const Color(0xFFE2E8F0)),
+            ),
+          ),
+          child: Text(
+            tx(AppStrings.tr('only_discounted', widget.lang)),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: _onlyDiscounted
+                  ? RC.fg(const Color(0xFFDC2626))
+                  : surfaces.textPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProductThumb(String? imageUrlRaw, {double size = 52}) {
+    final imageUrl = widget.api.resolveMediaUrl(imageUrlRaw ?? '');
+    const radius = 11.0;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: imageUrl.isNotEmpty
+            ? Image.network(
+                imageUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _productThumbPlaceholder(size),
+              )
+            : _productThumbPlaceholder(size),
+      ),
+    );
+  }
+
+  Widget _productThumbPlaceholder(double size) {
+    return Container(
+      width: size,
+      height: size,
+      color: AdminSurfaces.of(context).chipFill,
+      alignment: Alignment.center,
+      child: Icon(Icons.fastfood_rounded, size: size * 0.42, color: RC.fg(const Color(0xFF94A3B8))),
+    );
+  }
+
+  Widget _buildAvailabilityChip(bool avail) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: avail ? RC.bg(const Color(0xFFDCFCE7)) : RC.bg(const Color(0xFFFEE2E2)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        tx(avail
+            ? AppStrings.tr('item_available', widget.lang)
+            : AppStrings.tr('item_unavailable', widget.lang)),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w800,
+          color: avail ? RC.fg(const Color(0xFF16A34A)) : RC.fg(const Color(0xFFDC2626)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProductRowActions(Map<String, dynamic> p, {bool compact = false}) {
+    final avail = p['is_available'] == true;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Switch(
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          value: avail,
+          onChanged: (_) async {
+            try {
+              await widget.api.toggleProductAvailability(p['id'] as int);
+              _load();
+            } catch (e) {
+              _showSnack(e.toString(), error: true);
+            }
+          },
+        ),
+        if (!compact) const SizedBox(width: 4),
+        InkWell(
+          onTap: () => _showProductDialog(existing: p),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AdminSurfaces.of(context).chipFill,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(Icons.edit_outlined, size: 17, color: RC.fg(const Color(0xFF475569))),
+          ),
+        ),
+        const SizedBox(width: 6),
+        InkWell(
+          onTap: () => _confirmDelete(p),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AdminSurfaces.of(context).chipFill,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(Icons.delete_outline, size: 17, color: RC.fg(const Color(0xFFDC2626))),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProductMobileCard(Map<String, dynamic> p) {
+    final surfaces = AdminSurfaces.of(context);
+    final productId = p['id'] as int?;
+    final selected = productId != null && _selectedIds.contains(productId);
+    final store = p['store'] as Map<String, dynamic>?;
+    final menuCat = p['store_category'] as Map<String, dynamic>?;
+    final price = (p['price'] as num?)?.toInt() ?? 0;
+    final disc = (p['discount_price'] as num?)?.toInt();
+    final hasDiscount = _productHasDiscount(p);
+    final avail = p['is_available'] == true;
+
+    return Material(
+      color: selected ? RC.bg(const Color(0xFFEA580C)).withValues(alpha: 0.08) : Colors.transparent,
+      child: InkWell(
+        onTap: _selectionMode && productId != null
+            ? () => _toggleProductSelected(productId)
+            : null,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: surfaces.hairline)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(padH, 16, padH, 14),
-                    child: SectionHeader(
-                      title: AppStrings.tr('nav_vendor_items', widget.lang),
-                      subtitle: AppStrings.tr('vendor_items_subtitle', widget.lang),
-                      trailing: BulkDeleteBar(
-                        lang: widget.lang,
-                        selectionMode: _selectionMode,
-                        selectedCount: _selectedIds.length,
-                        totalCount: _products.length,
-                        busy: _bulkBusy,
-                        onToggleSelectionMode: _toggleSelectionMode,
-                        onSelectAll: _selectAllProducts,
-                        onClearSelection: _clearSelection,
-                        onDeleteSelected: () => _bulkDeleteProducts(deleteAll: false),
-                        onDeleteAll: () => _bulkDeleteProducts(deleteAll: true),
-                        extraActions: [
-                          ElevatedButton.icon(
-                            onPressed: _bulkBusy ? null : () => _showProductDialog(),
-                            icon: const Icon(Icons.add_rounded, size: 18),
-                            label: Text(AppStrings.tr('add_vendor_item', widget.lang)),
+                  if (_selectionMode && productId != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: BulkSelectBadge(
+                        selected: selected,
+                        onChanged: (_) => _toggleProductSelected(productId),
+                      ),
+                    ),
+                  _buildProductThumb(p['image_url']?.toString()),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tx(p['name_ku']?.toString() ?? ''),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tx([
+                            store?['name_ku']?.toString() ?? '',
+                            if (menuCat?['name_ku'] != null) menuCat!['name_ku'].toString(),
+                          ].where((s) => s.isNotEmpty).join(' • ')),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: surfaces.textTertiary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildAvailabilityChip(avail),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          tx(formatIqd(hasDiscount ? disc! : price, lang: widget.lang)),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: RegaColors.emeraldDark,
+                            fontSize: 13,
+                          ),
+                        ),
+                        if (hasDiscount)
+                          Text(
+                            tx(formatIqd(price, lang: widget.lang)),
+                            style: const TextStyle(
+                              decoration: TextDecoration.lineThrough,
+                              color: RegaColors.crimson,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _buildProductRowActions(p, compact: true),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProductsTableCard(List<Map<String, dynamic>> list) {
+    final surfaces = AdminSurfaces.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: surfaces.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: surfaces.hairline),
+        boxShadow: [
+          BoxShadow(
+            color: RC.bg(Colors.black).withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final useCards = constraints.maxWidth < 720;
+          if (list.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
+              child: Center(
+                child: Text(
+                  tx(AppStrings.tr('no_results', widget.lang)),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: surfaces.textTertiary,
+                  ),
+                ),
+              ),
+            );
+          }
+          if (useCards) {
+            return Column(children: list.map(_buildProductMobileCard).toList());
+          }
+
+          final lang = widget.lang;
+          Widget headerCell(String text, {int flex = 1}) {
+            return Expanded(
+              flex: flex,
+              child: Text(
+                tx(text),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: surfaces.textSecondary,
+                ),
+              ),
+            );
+          }
+
+          return Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: surfaces.mutedFill,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                ),
+                child: Row(
+                  children: [
+                    if (_selectionMode) const SizedBox(width: 36),
+                    const SizedBox(width: 52 + 10),
+                    headerCell(AppStrings.tr('item_name_ku', lang), flex: 3),
+                    headerCell(AppStrings.tr('filter_by_vendor', lang), flex: 2),
+                    headerCell(AppStrings.tr('menu_category', lang), flex: 2),
+                    headerCell(AppStrings.tr('item_price', lang), flex: 2),
+                    headerCell(AppStrings.tr('status', lang), flex: 2),
+                    Expanded(flex: 3, child: const SizedBox()),
+                  ],
+                ),
+              ),
+              ...list.map((p) {
+                final productId = p['id'] as int?;
+                final selected = productId != null && _selectedIds.contains(productId);
+                final store = p['store'] as Map<String, dynamic>?;
+                final menuCat = p['store_category'] as Map<String, dynamic>?;
+                final price = (p['price'] as num?)?.toInt() ?? 0;
+                final disc = (p['discount_price'] as num?)?.toInt();
+                final hasDiscount = _productHasDiscount(p);
+                final avail = p['is_available'] == true;
+
+                return Material(
+                  color: selected
+                      ? RC.bg(const Color(0xFFEA580C)).withValues(alpha: 0.06)
+                      : Colors.transparent,
+                  child: InkWell(
+                    onTap: _selectionMode && productId != null
+                        ? () => _toggleProductSelected(productId)
+                        : null,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        border: Border(bottom: BorderSide(color: surfaces.hairline)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          if (_selectionMode && productId != null)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 8),
+                              child: BulkSelectBadge(
+                                selected: selected,
+                                onChanged: (_) => _toggleProductSelected(productId),
+                              ),
+                            ),
+                          _buildProductThumb(p['image_url']?.toString()),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 3,
+                            child: Text(
+                              tx(p['name_ku']?.toString() ?? ''),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              tx(store?['name_ku']?.toString() ?? '—'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: surfaces.textSecondary),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              tx(menuCat?['name_ku']?.toString() ?? '—'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: surfaces.textSecondary),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tx(formatIqd(hasDiscount ? disc! : price, lang: widget.lang)),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 12,
+                                    color: RegaColors.emeraldDark,
+                                  ),
+                                ),
+                                if (hasDiscount)
+                                  Text(
+                                    tx(formatIqd(price, lang: widget.lang)),
+                                    style: const TextStyle(
+                                      decoration: TextDecoration.lineThrough,
+                                      color: RegaColors.crimson,
+                                      fontSize: 10.5,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: _buildAvailabilityChip(avail),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 3,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: _buildProductRowActions(p),
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: padH),
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 10,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        SizedBox(
-                          width: fieldWidth,
-                          child: TextField(
-                            controller: _searchCtrl,
-                            onSubmitted: (_) => _load(),
-                            decoration: InputDecoration(
-                              hintText: AppStrings.tr('search_vendor_items', widget.lang),
-                              prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                              suffixIcon: IconButton(
-                                icon: const Icon(Icons.refresh, size: 18),
-                                onPressed: _load,
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: storeFieldWidth,
-                          child: DropdownButtonFormField<int?>(
-                            isExpanded: true,
-                            initialValue: _storeFilter,
-                            decoration: InputDecoration(
-                              labelText: AppStrings.tr('filter_by_vendor', widget.lang),
-                            ),
-                            items: [
-                              DropdownMenuItem<int?>(
-                                value: null,
-                                child: Text(
-                                  AppStrings.tr('all_vendors', widget.lang),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              ..._stores.map((s) {
-                                final m = s as Map<String, dynamic>;
-                                return DropdownMenuItem<int?>(
-                                  value: m['id'] as int,
-                                  child: Text(
-                                    tx(m['name_ku']?.toString() ?? ''),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                );
-                              }),
-                            ],
-                            onChanged: (v) {
-                              setState(() => _storeFilter = v);
-                              _load();
-                            },
-                          ),
-                        ),
-                        FilterChip(
-                          selected: _onlyDiscounted,
-                          selectedColor: RegaColors.crimson.withValues(alpha: 0.15),
-                          label: Text(AppStrings.tr('only_discounted', widget.lang)),
-                          onSelected: (v) {
-                            setState(() => _onlyDiscounted = v);
-                            _load();
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                ],
-              ),
-            ),
-            if (_loading)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_error != null)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: ErrorRetryView(message: _error!, onRetry: _load),
-                ),
-              )
-            else if (_products.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      AppStrings.tr('no_results', widget.lang),
-                      style: TextStyle(
-                        color: RC.fg(Color(0xFF64748B)),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              )
-            else
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(padH, 6, padH, 24),
-                sliver: SliverGrid(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: cols,
-                    mainAxisExtent: 284,
-                    crossAxisSpacing: cols == 1 ? 10 : 14,
-                    mainAxisSpacing: cols == 1 ? 10 : 14,
-                  ),
-                  delegate: SliverChildBuilderDelegate(
-                    (_, idx) {
-                      final p = _products[idx] as Map<String, dynamic>;
-                      final productId = p['id'] as int?;
-                      final selected = productId != null && _selectedIds.contains(productId);
-                      final store = p['store'] as Map<String, dynamic>?;
-                      final menuCat = p['store_category'] as Map<String, dynamic>?;
-                      final price = (p['price'] as num?)?.toInt() ?? 0;
-                      final disc = (p['discount_price'] as num?)?.toInt();
-                      final hasDiscount = disc != null && disc > 0 && disc < price;
-                      final avail = p['is_available'] == true;
-                      final imageUrl = widget.api.resolveMediaUrl(p['image_url']?.toString());
+                );
+              }),
+            ],
+          );
+        },
+      ),
+    );
+  }
 
-                      return Card(
-                        clipBehavior: Clip.antiAlias,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: selected
-                              ? const BorderSide(color: RegaColors.orange, width: 2)
-                              : BorderSide.none,
-                        ),
-                        child: InkWell(
-                          onTap: _selectionMode && productId != null
-                              ? () => _toggleProductSelected(productId)
-                              : null,
-                          child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Stack(
-                              children: [
-                                Container(
-                                  height: 105,
-                                  width: double.infinity,
-                                  color: RC.bg(Color(0xFF1E293B)),
-                                  child: imageUrl.isNotEmpty
-                                      ? Image.network(
-                                          imageUrl,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, _, _) => Icon(
-                                            Icons.fastfood_rounded,
-                                            color: RC.fg(Colors.white54),
-                                            size: 36,
-                                          ),
-                                        )
-                                      : Icon(
-                                          Icons.fastfood_rounded,
-                                          color: RC.fg(Colors.white54),
-                                          size: 36,
-                                        ),
-                                ),
-                                if (_selectionMode && productId != null)
-                                  PositionedDirectional(
-                                    top: 8,
-                                    start: 8,
-                                    child: BulkSelectBadge(
-                                      selected: selected,
-                                      onChanged: (_) => _toggleProductSelected(productId),
-                                    ),
-                                  ),
-                                if (hasDiscount)
-                                  PositionedDirectional(
-                                    top: 8,
-                                    end: 8,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: RegaColors.crimson,
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Text(
-                                        AppStrings.tr('only_discounted', widget.lang),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          tx(p['name_ku']?.toString() ?? ''),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w900,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          tx([
-                                            store?['name_ku']?.toString() ?? '',
-                                            if (menuCat?['name_ku'] != null)
-                                              menuCat!['name_ku'].toString(),
-                                          ].where((s) => s.isNotEmpty).join(' • ')),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: RC.fg(Color(0xFF64748B)),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 2,
-                                          crossAxisAlignment: WrapCrossAlignment.center,
-                                          children: [
-                                            Text(
-                                              tx(formatIqd(
-                                                hasDiscount ? disc : price,
-                                                lang: widget.lang,
-                                              )),
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w900,
-                                                color: RegaColors.emeraldDark,
-                                                fontSize: 13.5,
-                                              ),
-                                            ),
-                                            if (hasDiscount)
-                                              Text(
-                                                tx(formatIqd(price, lang: widget.lang)),
-                                                style: const TextStyle(
-                                                  decoration: TextDecoration.lineThrough,
-                                                  color: RegaColors.crimson,
-                                                  fontSize: 11.5,
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Row(
-                                            children: [
-                                              Switch(
-                                                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                                value: avail,
-                                                onChanged: (_) async {
-                                                  try {
-                                                    await widget.api
-                                                        .toggleProductAvailability(p['id'] as int);
-                                                    _load();
-                                                  } catch (e) {
-                                                    _showSnack(e.toString(), error: true);
-                                                  }
-                                                },
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Flexible(
-                                                child: Text(
-                                                  tx(avail
-                                                      ? AppStrings.tr('item_available', widget.lang)
-                                                      : AppStrings.tr(
-                                                          'item_unavailable',
-                                                          widget.lang,
-                                                        )),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: avail
-                                                        ? RegaColors.emeraldDark
-                                                        : RegaColors.crimson,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            IconButton(
-                                              visualDensity: VisualDensity.compact,
-                                              padding: EdgeInsets.zero,
-                                              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                                              icon: const Icon(Icons.edit_outlined, size: 19),
-                                              onPressed: () =>
-                                                  _showProductDialog(existing: p),
-                                            ),
-                                            IconButton(
-                                              visualDensity: VisualDensity.compact,
-                                              padding: EdgeInsets.zero,
-                                              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                                              icon: const Icon(
-                                                Icons.delete_outline,
-                                                size: 19,
-                                                color: RegaColors.crimson,
-                                              ),
-                                              onPressed: () => _confirmDelete(p),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        ),
-                      );
-                    },
-                    childCount: _products.length,
-                  ),
+  Widget _buildItemsTab() {
+    final padH = AdminBreakpoints.pagePadH(context);
+    final filtered = _filteredProducts;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(horizontal: padH, vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildProductsTopHeader(),
+          const SizedBox(height: 12),
+          BulkDeleteBar(
+            lang: widget.lang,
+            selectionMode: _selectionMode,
+            selectedCount: _selectedIds.length,
+            totalCount: filtered.length,
+            busy: _bulkBusy,
+            onToggleSelectionMode: _toggleSelectionMode,
+            onSelectAll: _selectAllProducts,
+            onClearSelection: _clearSelection,
+            onDeleteSelected: () => _bulkDeleteProducts(deleteAll: false),
+            onDeleteAll: () => _bulkDeleteProducts(deleteAll: true),
+            extraActions: [
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: RC.bg(const Color(0xFFEA580C)),
+                  foregroundColor: RC.fg(Colors.white),
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: _bulkBusy ? null : () => _showProductDialog(),
+                child: Text(
+                  tx(AppStrings.tr('add_vendor_item', widget.lang)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900),
                 ),
               ),
-          ],
-        );
-      },
+            ],
+          ),
+          const SizedBox(height: 20),
+          _buildProductsKpiRow(),
+          const SizedBox(height: 20),
+          _buildProductsFilterBar(),
+          const SizedBox(height: 16),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 48),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_error != null)
+            ErrorRetryView(message: _error!, onRetry: _load)
+          else
+            _buildProductsTableCard(filtered),
+        ],
+      ),
     );
   }
 
@@ -1182,9 +1629,9 @@ class _ProductsScreenState extends State<ProductsScreen>
             controller: _tabCtrl,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            labelColor: RegaColors.orange,
-            unselectedLabelColor: RC.fg(Color(0xFF64748B)),
-            indicatorColor: RegaColors.orange,
+            labelColor: RC.fg(const Color(0xFFEA580C)),
+            unselectedLabelColor: RC.fg(const Color(0xFF64748B)),
+            indicatorColor: RC.bg(const Color(0xFFEA580C)),
             labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
             tabs: [
               Tab(text: tx('بەرهەمەکان (Vendor Items)')),

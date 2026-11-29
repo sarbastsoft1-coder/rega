@@ -387,16 +387,6 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
                           ),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        tx('بەشی بەڕێوەبردنی فرۆشیاران و چێشتخانەکان — هاوکات لەگەڵ rega_froshyar'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.72),
-                          fontSize: isPhone ? 11 : 11.5,
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -457,7 +447,7 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
         ),
 
         // Modern Froshyar Dock Navigation Bar
-        _buildFroshyarNavBar(isDark: isDark, activeKitchenCount: activeKitchenCount),
+        _buildFroshyarNavBar(activeKitchenCount: activeKitchenCount),
 
         const SizedBox(height: 8),
         Expanded(
@@ -480,29 +470,20 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
     );
   }
 
-  Widget _buildFroshyarNavBar({required bool isDark, required int activeKitchenCount}) {
+  Widget _buildFroshyarNavBar({required int activeKitchenCount}) {
     final padH = AdminBreakpoints.pagePadH(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final iconOnly = constraints.maxWidth < 760;
+        final surfaces = AdminSurfaces.of(context);
         return Container(
           width: double.infinity,
           margin: EdgeInsets.fromLTRB(padH, 10, padH, 4),
-          padding: EdgeInsets.symmetric(horizontal: iconOnly ? 6 : 10, vertical: iconOnly ? 8 : 10),
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: isDark ? RC.bg(Color(0xFF1E293B)) : RC.bg(Colors.white),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isDark ? RC.bg(Color(0xFF334155)) : RC.bg(Color(0xFFF1F5F9)),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: RC.bg(Color(0xFF0F172A)).withValues(alpha: isDark ? 0.25 : 0.05),
-                blurRadius: 18,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            color: surfaces.mutedFill,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: surfaces.hairline),
           ),
           child: Row(
             children: [
@@ -513,7 +494,6 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
                   inactiveIcon: Icons.local_mall_outlined,
                   label: tx('داواکارییەکان'),
                   badgeCount: activeKitchenCount,
-                  isDark: isDark,
                   iconOnly: iconOnly,
                 ),
               ),
@@ -523,7 +503,6 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
                   activeIcon: Icons.restaurant_menu_rounded,
                   inactiveIcon: Icons.restaurant_menu_outlined,
                   label: tx('مێنۆ'),
-                  isDark: isDark,
                   iconOnly: iconOnly,
                 ),
               ),
@@ -533,7 +512,6 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
                   activeIcon: Icons.auto_graph_rounded,
                   inactiveIcon: Icons.auto_graph_outlined,
                   label: tx('داهات'),
-                  isDark: isDark,
                   iconOnly: iconOnly,
                 ),
               ),
@@ -543,7 +521,6 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
                   activeIcon: Icons.storefront_rounded,
                   inactiveIcon: Icons.storefront_outlined,
                   label: tx('فرۆشگاکان'),
-                  isDark: isDark,
                   iconOnly: iconOnly,
                 ),
               ),
@@ -553,7 +530,6 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
                   activeIcon: Icons.account_balance_wallet_rounded,
                   inactiveIcon: Icons.account_balance_wallet_outlined,
                   label: tx('پاکتاو'),
-                  isDark: isDark,
                   iconOnly: iconOnly,
                 ),
               ),
@@ -570,12 +546,12 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
     required IconData inactiveIcon,
     required String label,
     int badgeCount = 0,
-    required bool isDark,
     bool iconOnly = false,
   }) {
     final bool isSelected = _tabController.index == index;
-    const pillYellow = Color(0xFFFAC800);
-    final iconColor = isDark ? RC.bg(Colors.white) : RC.bg(Color(0xFF0F172A));
+    final surfaces = AdminSurfaces.of(context);
+    final forest = RC.fg(const Color(0xFF113E2E));
+    final idle = surfaces.textSecondary;
 
     return InkWell(
       onTap: () {
@@ -583,9 +559,7 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
         _tabController.animateTo(index);
         setState(() {});
       },
-      borderRadius: BorderRadius.circular(50),
-      splashColor: pillYellow.withValues(alpha: 0.2),
-      highlightColor: Colors.transparent,
+      borderRadius: BorderRadius.circular(8),
       child: Tooltip(
         message: label,
         child: Center(
@@ -593,49 +567,31 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
             clipBehavior: Clip.none,
             children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
+                duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOutCubic,
-                padding: EdgeInsets.symmetric(
-                  horizontal: iconOnly ? 8 : (isSelected ? 12 : 10),
-                  vertical: iconOnly ? 8 : 10,
-                ),
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(horizontal: iconOnly ? 4 : 8, vertical: iconOnly ? 8 : 9),
                 decoration: BoxDecoration(
-                  color: isSelected ? pillYellow : Colors.transparent,
-                  borderRadius: BorderRadius.circular(50),
+                  color: isSelected ? surfaces.card : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      isSelected ? activeIcon : inactiveIcon,
-                      color: isSelected ? RC.fg(Color(0xFF0F172A)) : iconColor,
-                      size: iconOnly ? 20 : 22,
-                    ),
-                    if (!iconOnly)
-                      Flexible(
-                        child: AnimatedSize(
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                          child: isSelected
-                              ? Padding(
-                                  padding: const EdgeInsetsDirectional.only(start: 8),
-                                  child: Text(
-                                    tx(label),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: RC.fg(Color(0xFF0F172A)),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
+                child: iconOnly
+                    ? Icon(
+                        isSelected ? activeIcon : inactiveIcon,
+                        color: isSelected ? forest : idle,
+                        size: 20,
+                      )
+                    : Text(
+                        tx(label),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: isSelected ? forest : idle,
+                          fontSize: 12.5,
+                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                         ),
                       ),
-                  ],
-                ),
               ),
               if (badgeCount > 0)
                 PositionedDirectional(
@@ -670,48 +626,51 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
 
   Widget _buildOverviewTab(bool isDark) {
     final padH = AdminBreakpoints.pagePadH(context);
-    final kpiCards = [
-      StatKpiCard(
-        title: tx('فرۆشگا چالاک و ئۆنلاینەکان'),
+    final kpiCards = <AdminKpiTile>[
+      AdminKpiTile(
+        title: 'فرۆشگا چالاک و ئۆنلاینەکان',
         value: '${_kpis['online_stores'] ?? 0} / ${_kpis['total_stores'] ?? 0}',
-        subtitle: tx('${_kpis['pending_approval_stores'] ?? 0} چاوەڕوانی پەسەندکردن'),
+        trend: '${_kpis['pending_approval_stores'] ?? 0} چاوەڕوانی پەسەندکردن',
         icon: Icons.storefront_rounded,
-        accentColor: RegaColors.orange,
+        iconBg: RC.bg(const Color(0xFFFFEDD5)),
+        iconColor: RC.fg(const Color(0xFFEA580C)),
       ),
-      StatKpiCard(
-        title: tx('کۆی کاڵاکانی مێنۆ'),
+      AdminKpiTile(
+        title: 'کۆی کاڵاکانی مێنۆ',
         value: '${_kpis['total_products'] ?? 0}',
-        subtitle: tx('${_kpis['unavailable_products'] ?? 0} نابەردەست'),
+        trend: '${_kpis['unavailable_products'] ?? 0} نابەردەست',
         icon: Icons.fastfood_rounded,
-        accentColor: RegaColors.blue,
+        iconBg: RC.bg(const Color(0xFFDCFCE7)),
+        iconColor: RC.fg(const Color(0xFF113E2E)),
       ),
-      StatKpiCard(
-        title: tx('داواکاری چالاک لە چێشتخانە'),
+      AdminKpiTile(
+        title: 'داواکاری چالاک لە چێشتخانە',
         value: '${_kpis['active_kitchen_orders'] ?? 0}',
-        subtitle: tx('ڕاستەوخۆ'),
         icon: Icons.soup_kitchen_rounded,
-        accentColor: RegaColors.purple,
+        iconBg: RC.bg(const Color(0xFFFEF3C7)),
+        iconColor: RC.fg(const Color(0xFFD97706)),
       ),
-      StatKpiCard(
-        title: tx('کۆی فرۆشی فرۆشگاکان'),
+      AdminKpiTile(
+        title: 'کۆی فرۆشی فرۆشگاکان',
         value: formatIqd(_kpis['gross_vendor_sales'] as num?, lang: widget.lang),
-        subtitle: tx('پێش کۆمیسیۆن'),
         icon: Icons.point_of_sale_rounded,
-        accentColor: RegaColors.emerald,
+        iconBg: RC.bg(const Color(0xFFDCFCE7)),
+        iconColor: RC.fg(const Color(0xFF16A34A)),
       ),
-      StatKpiCard(
-        title: tx('قازانجی کۆمیسیۆنی ڕێگا'),
+      AdminKpiTile(
+        title: 'قازانجی کۆمیسیۆنی ڕێگا',
         value: formatIqd(_kpis['platform_commission'] as num?, lang: widget.lang),
-        subtitle: tx('پشکی پلاتفۆرم'),
         icon: Icons.percent_rounded,
-        accentColor: RegaColors.goldDark,
+        iconBg: RC.bg(const Color(0xFFFFEDD5)),
+        iconColor: RC.fg(const Color(0xFFEA580C)),
       ),
-      StatKpiCard(
-        title: tx('صافی شایستەی فرۆشیاران'),
+      AdminKpiTile(
+        title: 'صافی شایستەی فرۆشیاران',
         value: formatIqd(_kpis['vendor_net_profit'] as num?, lang: widget.lang),
-        subtitle: tx('خەرجکراو: ${formatIqd(_kpis['vendor_payouts_paid'] as num?, lang: widget.lang)}'),
+        trend: 'خەرجکراو: ${formatIqd(_kpis['vendor_payouts_paid'] as num?, lang: widget.lang)}',
         icon: Icons.account_balance_wallet_rounded,
-        accentColor: RegaColors.emeraldDark,
+        iconBg: RC.bg(const Color(0xFFDCFCE7)),
+        iconColor: RC.fg(const Color(0xFF113E2E)),
       ),
     ];
 
@@ -721,19 +680,15 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
         LayoutBuilder(
           builder: (context, constraints) {
             final w = constraints.maxWidth;
-            final isPhone = w < 560;
-            final cols = w < 1020 ? 2 : 3;
-            return GridView.builder(
-              itemCount: kpiCards.length,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                mainAxisSpacing: isPhone ? 8 : 12,
-                crossAxisSpacing: isPhone ? 8 : 12,
-                mainAxisExtent: isPhone ? 80 : 162,
-              ),
-              itemBuilder: (_, idx) => kpiCards[idx],
+            final gap = adminKpiGap(w);
+            final cols = adminKpiCols(w);
+            final cardWidth = AdminBreakpoints.cardWidth(w, cols, gap);
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final tile in kpiCards) SizedBox(width: cardWidth, child: tile),
+              ],
             );
           },
         ),

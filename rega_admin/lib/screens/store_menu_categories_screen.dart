@@ -141,6 +141,23 @@ class _StoreMenuCategoriesScreenState extends State<StoreMenuCategoriesScreen> {
 
   List<int> get _rowIds => _rows.map((r) => (r as Map)['id']).whereType<int>().toList();
 
+  String _d(dynamic v) => AppStrings.digits(v, widget.lang);
+
+  int get _kpiTotalSections => _rows.length;
+
+  int get _kpiTotalProductsInSections => _rows.fold<int>(
+        0,
+        (sum, r) => sum + (((r as Map)['products_count'] as num?)?.toInt() ?? 0),
+      );
+
+  int get _kpiWithPrimaryImage => _rows
+      .where((r) => ((r as Map)['image_url']?.toString() ?? '').isNotEmpty)
+      .length;
+
+  int get _kpiWithSecondaryImage => _rows
+      .where((r) => ((r as Map)['secondary_image_url']?.toString() ?? '').isNotEmpty)
+      .length;
+
   void _toggleSelectionMode() {
     setState(() {
       _selectionMode = !_selectionMode;
@@ -576,363 +593,524 @@ class _StoreMenuCategoriesScreenState extends State<StoreMenuCategoriesScreen> {
     );
   }
 
-  Widget _thumb(String? url) {
+  Widget _thumb(String? url, {double size = 52}) {
     final resolved = url == null || url.isEmpty ? '' : widget.api.resolveMediaUrl(url);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(11),
       child: SizedBox(
-        width: 44,
-        height: 44,
+        width: size,
+        height: size,
         child: resolved.isEmpty
             ? Container(
-                color: RC.bg(Color(0xFFE2E8F0)),
-                child: Icon(Icons.image_outlined, size: 20, color: RC.fg(Colors.black38)),
+                color: AdminSurfaces.of(context).chipFill,
+                child: Icon(Icons.image_outlined, size: size * 0.38, color: RC.fg(const Color(0xFF94A3B8))),
               )
             : Image.network(
                 resolved,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => Container(
-                  color: RC.bg(Color(0xFFE2E8F0)),
-                  child: const Icon(Icons.broken_image_outlined, size: 18),
+                  color: AdminSurfaces.of(context).chipFill,
+                  child: Icon(Icons.broken_image_outlined, size: size * 0.35, color: RC.fg(const Color(0xFF94A3B8))),
                 ),
               ),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final pad = AdminBreakpoints.pagePadH(context);
+  Widget _buildSectionsKpiRow() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        final narrow = w < AdminBreakpoints.phone;
-        final compactCard = w < 580;
-        final availW = (w - pad * 2) > 200 ? (w - pad * 2) : 200.0;
-        final filterW = narrow ? availW : (availW < 220.0 ? availW : 220.0);
+        final pad = AdminBreakpoints.pagePadH(context);
+        final screenW = MediaQuery.sizeOf(context).width;
+        final width = constraints.maxWidth.isFinite && constraints.maxWidth > 0
+            ? constraints.maxWidth
+            : (screenW - pad * 2).clamp(280.0, screenW);
+        final gap = adminKpiGap(width);
+        final cols = adminKpiCols(width);
+        final cardW = AdminBreakpoints.cardWidth(width, cols, gap);
 
-        return CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(pad, 8, pad, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      tx('ڕووکاری فرۆشگا — بەشەکانی مێنیو / چیپ (${_rows.length})'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: narrow ? 15 : 16,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    BulkDeleteBar(
-                      lang: widget.lang,
-                      selectionMode: _selectionMode,
-                      selectedCount: _selectedIds.length,
-                      totalCount: _rows.length,
-                      busy: _bulkBusy,
-                      onToggleSelectionMode: _toggleSelectionMode,
-                      onSelectAll: _selectAllRows,
-                      onClearSelection: _clearSelection,
-                      onDeleteSelected: () => _bulkDeleteRows(deleteAll: false),
-                      onDeleteAll: () => _bulkDeleteRows(deleteAll: true),
-                      extraActions: [
-                        ElevatedButton.icon(
-                          onPressed: _bulkBusy ? null : () => _showDialog(),
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: Text(tx('زیادکردنی بەش / چیپ')),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+        Widget cell({
+          required String title,
+          required String value,
+          required IconData icon,
+          required Color iconBg,
+          required Color iconColor,
+        }) {
+          return SizedBox(
+            width: cardW,
+            child: AdminKpiTile(
+              title: title,
+              value: value,
+              icon: icon,
+              iconBg: iconBg,
+              iconColor: iconColor,
             ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(pad, 12, pad, 8),
-                child: Wrap(
-                  spacing: 12,
-                  runSpacing: 10,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: filterW,
-                      child: TextField(
-                        controller: _searchCtrl,
-                        onSubmitted: (_) => _load(),
-                        decoration: InputDecoration(
-                          hintText: tx('گەڕان…'),
-                          prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: filterW,
-                      child: DropdownButtonFormField<int?>(
-                        initialValue: _homeCategoryFilter,
-                        isExpanded: true,
-                        decoration: InputDecoration(labelText: tx('بەشی سەرەکی ئەپ')),
-                        items: [
-                          DropdownMenuItem<int?>(
-                            value: null,
-                            child: Text(tx('هەموو'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          ),
-                          ..._homeCategories.map((c) {
-                            final m = c as Map<String, dynamic>;
-                            return DropdownMenuItem<int?>(
-                              value: m['id'] as int,
-                              child: Text(
-                                tx(m['name_ku']?.toString() ?? ''),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            );
-                          }),
-                        ],
-                        onChanged: (v) {
-                          setState(() {
-                            _homeCategoryFilter = v;
-                            _storeFilter = null;
-                          });
-                          _load();
-                        },
-                      ),
-                    ),
-                    SizedBox(
-                      width: filterW,
-                      child: DropdownButtonFormField<int?>(
-                        initialValue: _storeFilter,
-                        isExpanded: true,
-                        decoration: InputDecoration(labelText: tx('فرۆشگا')),
-                        items: [
-                          DropdownMenuItem<int?>(
-                            value: null,
-                            child: Text(tx('هەموو فرۆشگاکان'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          ),
-                          ..._storesForHomeCategory(_homeCategoryFilter).map((s) {
-                            final m = s as Map<String, dynamic>;
-                            return DropdownMenuItem<int?>(
-                              value: m['id'] as int,
-                              child: Text(
-                                tx(m['name_ku']?.toString() ?? ''),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            );
-                          }),
-                        ],
-                        onChanged: (v) {
-                          setState(() => _storeFilter = v);
-                          _load();
-                        },
-                      ),
-                    ),
-                    IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
-                  ],
-                ),
-              ),
+          );
+        }
+
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            cell(
+              title: tx('بەشەکانی مێنیو'),
+              value: _d(_kpiTotalSections),
+              icon: Icons.restaurant_menu_rounded,
+              iconBg: RC.bg(const Color(0xFFFFEDD5)),
+              iconColor: RC.fg(const Color(0xFFEA580C)),
             ),
-            if (_loading)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_error != null)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.all(pad),
-                    child: ErrorRetryView(message: _error!, onRetry: _load),
-                  ),
-                ),
-              )
-            else if (_rows.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(pad),
-                    child: Text(
-                      tx('هیچ بەشێکی مێنیو نییە — یەکەم چیپ زیاد بکە'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontWeight: FontWeight.w700, color: RC.fg(Colors.black54)),
-                    ),
-                  ),
-                ),
-              )
-            else
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(pad, 8, pad, 24),
-                sliver: SliverList.separated(
-                  itemCount: _rows.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (_, index) {
-                    final row = Map<String, dynamic>.from(_rows[index] as Map);
-                    final rowId = row['id'] as int?;
-                    final selected = rowId != null && _selectedIds.contains(rowId);
-                    final store = row['store'] as Map<String, dynamic>?;
-                    final homeCat = store?['category'] as Map<String, dynamic>?;
-
-                    final thumbsAndInfo = Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_selectionMode && rowId != null)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(end: 8),
-                            child: BulkSelectBadge(
-                              selected: selected,
-                              onChanged: (_) => _toggleRowSelected(rowId),
-                            ),
-                          ),
-                        _thumb(row['image_url']?.toString()),
-                        const SizedBox(width: 8),
-                        _thumb(row['secondary_image_url']?.toString()),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                tx(row['name_ku']?.toString() ?? ''),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                tx([
-                                  if (homeCat?['name_ku'] != null)
-                                    'بەش: ${homeCat!['name_ku']}',
-                                  if (store?['name_ku'] != null)
-                                    'فرۆشگا: ${store!['name_ku']}',
-                                  '${row['products_count'] ?? 0} بەرهەم',
-                                  '#${row['sort_order'] ?? index + 1}',
-                                ].join(' • ')),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: RC.fg(Color(0xFF64748B)),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  Chip(
-                                    label: Text(tx('سەرەکی'), style: const TextStyle(fontSize: 10)),
-                                    visualDensity: VisualDensity.compact,
-                                    backgroundColor: row['image_url'] != null
-                                        ? RegaColors.gold.withValues(alpha: 0.25)
-                                        : RC.bg(Color(0xFFF1F5F9)),
-                                  ),
-                                  Chip(
-                                    label: Text(tx('Sec'), style: const TextStyle(fontSize: 10)),
-                                    visualDensity: VisualDensity.compact,
-                                    backgroundColor: row['secondary_image_url'] != null
-                                        ? RC.bg(Color(0xFFFFEDD5))
-                                        : RC.bg(Color(0xFFF1F5F9)),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-
-                    final actionButtons = Wrap(
-                      spacing: 2,
-                      runSpacing: 2,
-                      children: [
-                        IconButton(
-                          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          tooltip: tx('بەرەو سەرەوە'),
-                          onPressed: index == 0 ? null : () => _moveRow(index, -1),
-                          icon: const Icon(Icons.arrow_upward_rounded, size: 19),
-                        ),
-                        IconButton(
-                          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          tooltip: tx('بەرەو خوارەوە'),
-                          onPressed: index >= _rows.length - 1
-                              ? null
-                              : () => _moveRow(index, 1),
-                          icon: const Icon(Icons.arrow_downward_rounded, size: 19),
-                        ),
-                        IconButton(
-                          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => _showDialog(existing: row),
-                          icon: const Icon(Icons.edit_outlined, size: 19, color: RegaColors.blue),
-                        ),
-                        IconButton(
-                          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => _confirmDelete(row),
-                          icon: const Icon(Icons.delete_outline, size: 19, color: RegaColors.crimson),
-                        ),
-                      ],
-                    );
-
-                    return Card(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: selected
-                            ? const BorderSide(color: RegaColors.orange, width: 2)
-                            : BorderSide.none,
-                      ),
-                      child: InkWell(
-                        onTap: _selectionMode && rowId != null
-                            ? () => _toggleRowSelected(rowId)
-                            : null,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: compactCard
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  thumbsAndInfo,
-                                  const SizedBox(height: 6),
-                                  Align(
-                                    alignment: AlignmentDirectional.centerEnd,
-                                    child: actionButtons,
-                                  ),
-                                ],
-                              )
-                            : Row(
-                                children: [
-                                  Expanded(child: thumbsAndInfo),
-                                  const SizedBox(width: 8),
-                                  actionButtons,
-                                ],
-                              ),
-                      ),
-                      ),
-                    );
-                  },
-                ),
-              ),
+            cell(
+              title: tx('بەرهەمەکان'),
+              value: _d(_kpiTotalProductsInSections),
+              icon: Icons.fastfood_outlined,
+              iconBg: RC.bg(const Color(0xFFDCFCE7)),
+              iconColor: RC.fg(const Color(0xFF16A34A)),
+            ),
+            cell(
+              title: tx('وێنەی سەرەکی'),
+              value: _d(_kpiWithPrimaryImage),
+              icon: Icons.photo_outlined,
+              iconBg: RC.bg(const Color(0xFFEFF6FF)),
+              iconColor: RC.fg(const Color(0xFF2563EB)),
+            ),
+            cell(
+              title: tx('وێنەی چیپ (Sec)'),
+              value: _d(_kpiWithSecondaryImage),
+              icon: Icons.style_outlined,
+              iconBg: RC.bg(const Color(0xFFFFEDD5)),
+              iconColor: RC.fg(const Color(0xFFEA580C)),
+            ),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildDropdownPill({
+    required int? value,
+    required List<DropdownMenuItem<int?>> items,
+    required ValueChanged<int?> onChanged,
+  }) {
+    final surfaces = AdminSurfaces.of(context);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: surfaces.card,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<int?>(
+          value: value,
+          isExpanded: true,
+          isDense: true,
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(const Color(0xFF64748B))),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: surfaces.textPrimary,
+          ),
+          items: items,
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterBar() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final gap = 12.0;
+        final cols = w < 480 ? 1 : (w < 800 ? 2 : 3);
+        final itemWidth = cols == 1 ? w : AdminBreakpoints.cardWidth(w, cols, gap);
+
+        Widget filterField({required String label, required Widget child}) {
+          return SizedBox(
+            width: itemWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tx(label),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: RC.fg(const Color(0xFF64748B)),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                child,
+              ],
+            ),
+          );
+        }
+
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            filterField(
+              label: tx('گەڕان'),
+              child: TextField(
+                controller: _searchCtrl,
+                onSubmitted: (_) => _load(),
+                decoration: InputDecoration(
+                  hintText: tx('گەڕان…'),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ),
+            filterField(
+              label: tx('بەشی سەرەکی ئەپ'),
+              child: _buildDropdownPill(
+                value: _homeCategoryFilter,
+                items: [
+                  DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text(tx('هەموو'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                  ..._homeCategories.map((c) {
+                    final m = c as Map<String, dynamic>;
+                    return DropdownMenuItem<int?>(
+                      value: m['id'] as int,
+                      child: Text(
+                        tx(m['name_ku']?.toString() ?? ''),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }),
+                ],
+                onChanged: (v) {
+                  setState(() {
+                    _homeCategoryFilter = v;
+                    _storeFilter = null;
+                  });
+                  _load();
+                },
+              ),
+            ),
+            filterField(
+              label: tx('فرۆشگا'),
+              child: _buildDropdownPill(
+                value: _storeFilter,
+                items: [
+                  DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text(tx('هەموو فرۆشگاکان'), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                  ..._storesForHomeCategory(_homeCategoryFilter).map((s) {
+                    final m = s as Map<String, dynamic>;
+                    return DropdownMenuItem<int?>(
+                      value: m['id'] as int,
+                      child: Text(
+                        tx(m['name_ku']?.toString() ?? ''),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }),
+                ],
+                onChanged: (v) {
+                  setState(() => _storeFilter = v);
+                  _load();
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _imageBadge({required String label, required bool present, Color? accent}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: present
+            ? (accent ?? RC.bg(const Color(0xFFFFEDD5)))
+            : AdminSurfaces.of(context).chipFill,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        tx(label),
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          color: present
+              ? RC.fg(const Color(0xFFEA580C))
+              : AdminSurfaces.of(context).textTertiary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionRowCard(Map<String, dynamic> row, int index) {
+    final surfaces = AdminSurfaces.of(context);
+    final rowId = row['id'] as int?;
+    final selected = rowId != null && _selectedIds.contains(rowId);
+    final store = row['store'] as Map<String, dynamic>?;
+    final homeCat = store?['category'] as Map<String, dynamic>?;
+    final hasPrimary = (row['image_url']?.toString() ?? '').isNotEmpty;
+    final hasSecondary = (row['secondary_image_url']?.toString() ?? '').isNotEmpty;
+
+    final actionButtons = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _actionIconButton(
+          tooltip: tx('بەرەو سەرەوە'),
+          icon: Icons.arrow_upward_rounded,
+          onPressed: index == 0 ? null : () => _moveRow(index, -1),
+        ),
+        _actionIconButton(
+          tooltip: tx('بەرەو خوارەوە'),
+          icon: Icons.arrow_downward_rounded,
+          onPressed: index >= _rows.length - 1 ? null : () => _moveRow(index, 1),
+        ),
+        _actionIconButton(
+          icon: Icons.edit_outlined,
+          onPressed: () => _showDialog(existing: row),
+        ),
+        _actionIconButton(
+          icon: Icons.delete_outline,
+          iconColor: RC.fg(const Color(0xFFDC2626)),
+          onPressed: () => _confirmDelete(row),
+        ),
+      ],
+    );
+
+    return Material(
+      color: selected ? RC.bg(const Color(0xFFEA580C)).withValues(alpha: 0.06) : Colors.transparent,
+      child: InkWell(
+        onTap: _selectionMode && rowId != null ? () => _toggleRowSelected(rowId) : null,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: surfaces.hairline)),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 580;
+              final content = Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_selectionMode && rowId != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: BulkSelectBadge(
+                        selected: selected,
+                        onChanged: (_) => _toggleRowSelected(rowId),
+                      ),
+                    ),
+                  _thumb(row['image_url']?.toString()),
+                  const SizedBox(width: 8),
+                  _thumb(row['secondary_image_url']?.toString()),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tx(row['name_ku']?.toString() ?? ''),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          tx([
+                            if (homeCat?['name_ku'] != null) homeCat!['name_ku'].toString(),
+                            if (store?['name_ku'] != null) store!['name_ku'].toString(),
+                            '${row['products_count'] ?? 0} بەرهەم',
+                            '#${row['sort_order'] ?? index + 1}',
+                          ].where((s) => s.isNotEmpty).join(' • ')),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: surfaces.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            _imageBadge(
+                              label: tx('سەرەکی'),
+                              present: hasPrimary,
+                              accent: RC.bg(const Color(0xFFFFEDD5)),
+                            ),
+                            _imageBadge(
+                              label: tx('Sec'),
+                              present: hasSecondary,
+                              accent: RC.bg(const Color(0xFFEFF6FF)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(width: 8),
+                    actionButtons,
+                  ],
+                ],
+              );
+
+              if (compact) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    content,
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: actionButtons,
+                    ),
+                  ],
+                );
+              }
+              return content;
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _actionIconButton({
+    required IconData icon,
+    String? tooltip,
+    VoidCallback? onPressed,
+    Color? iconColor,
+  }) {
+    return IconButton(
+      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 19, color: iconColor ?? RC.fg(const Color(0xFF475569))),
+    );
+  }
+
+  Widget _buildSectionsTableCard() {
+    final surfaces = AdminSurfaces.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: surfaces.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: surfaces.hairline),
+        boxShadow: [
+          BoxShadow(
+            color: RC.bg(Colors.black).withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: _rows.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
+              child: Center(
+                child: Text(
+                  tx('هیچ بەشێکی مێنیو نییە — یەکەم چیپ زیاد بکە'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: surfaces.textTertiary),
+                ),
+              ),
+            )
+          : Column(
+              children: [
+                for (var i = 0; i < _rows.length; i++)
+                  _buildSectionRowCard(
+                    Map<String, dynamic>.from(_rows[i] as Map),
+                    i,
+                  ),
+              ],
+            ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = AdminBreakpoints.pagePadH(context);
+    final w = MediaQuery.sizeOf(context).width;
+    final titleSize = w < 400 ? 17.0 : 20.0;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tx('ڕووکاری فرۆشگا — بەشەکانی مێنیو / چیپ'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w900,
+              fontSize: titleSize,
+              color: AdminSurfaces.of(context).textPrimary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          BulkDeleteBar(
+            lang: widget.lang,
+            selectionMode: _selectionMode,
+            selectedCount: _selectedIds.length,
+            totalCount: _rows.length,
+            busy: _bulkBusy,
+            onToggleSelectionMode: _toggleSelectionMode,
+            onSelectAll: _selectAllRows,
+            onClearSelection: _clearSelection,
+            onDeleteSelected: () => _bulkDeleteRows(deleteAll: false),
+            onDeleteAll: () => _bulkDeleteRows(deleteAll: true),
+            extraActions: [
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: RC.bg(const Color(0xFFEA580C)),
+                  foregroundColor: RC.fg(Colors.white),
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: _bulkBusy ? null : () => _showDialog(),
+                child: Text(
+                  tx('زیادکردنی بەش / چیپ'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          _buildSectionsKpiRow(),
+          const SizedBox(height: 20),
+          _buildFilterBar(),
+          const SizedBox(height: 16),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 48),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_error != null)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: pad),
+              child: ErrorRetryView(message: _error!, onRetry: _load),
+            )
+          else
+            _buildSectionsTableCard(),
+        ],
+      ),
     );
   }
 }

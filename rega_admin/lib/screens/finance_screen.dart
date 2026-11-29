@@ -259,42 +259,35 @@ class _FinanceScreenState extends State<FinanceScreen> {
           spacing: 14,
           runSpacing: 10,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppStrings.tr('finance_title', widget.lang),
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    color: AdminSurfaces.of(context).textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  AppStrings.tr('finance_subtitle', widget.lang),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AdminSurfaces.of(context).textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+            Text(
+              AppStrings.tr('finance_title', widget.lang),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: AdminSurfaces.of(context).textPrimary,
+              ),
             ),
-            ElevatedButton.icon(
+            ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: RC.bg(Color(0xFFEA580C)),
                 foregroundColor: RC.fg(Colors.white),
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              onPressed: _exportReport,
-              icon: Icon(Icons.file_download_outlined, size: 18, color: RC.fg(Colors.white)),
-              label: Text(
-                AppStrings.tr('export_report', widget.lang),
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-              ),
+              onPressed: _exporting ? null : _exportReport,
+              child: _exporting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : Text(
+                      AppStrings.tr('export_report', widget.lang),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                    ),
             ),
           ],
         );
@@ -306,7 +299,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
           runSpacing: 8,
           children: [
             _buildHeaderDropdownPill(
-              icon: Icons.calendar_today_outlined,
               value: _selectedPeriod,
               items: const ['this_month', 'last_month', 'this_year'],
               labels: [
@@ -317,7 +309,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
               onChanged: (v) => setState(() => _selectedPeriod = v ?? 'this_month'),
             ),
             _buildHeaderDropdownPill(
-              icon: Icons.location_on_outlined,
               value: _selectedCity,
               items: ['all', ...AppStrings.knownCitiesKu],
               labels: [
@@ -373,56 +364,43 @@ class _FinanceScreenState extends State<FinanceScreen> {
   }
 
   Widget _buildHeaderDropdownPill({
-    required IconData icon,
     required String value,
     required List<String> items,
     List<String>? labels,
     required ValueChanged<String?> onChanged,
   }) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 38),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      constraints: const BoxConstraints(minHeight: 40, minWidth: 160),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
         color: AdminSurfaces.of(context).card,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: RC.bg(Color(0xFFE2E8F0))),
+        border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: RC.fg(Color(0xFF64748B))),
-          const SizedBox(width: 8),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 190),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: value,
-                isDense: true,
-                icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(Color(0xFF64748B))),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AdminSurfaces.of(context).textPrimary,
-                ),
-                items: [
-                  for (var i = 0; i < items.length; i++)
-                    DropdownMenuItem<String>(
-                      value: items[i],
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 145),
-                        child: Text(
-                          tx(labels != null && i < labels.length ? labels[i] : items[i]),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                ],
-                onChanged: onChanged,
-              ),
-            ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: value,
+          isExpanded: true,
+          isDense: true,
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(const Color(0xFF64748B))),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: AdminSurfaces.of(context).textPrimary,
           ),
-        ],
+          items: [
+            for (var i = 0; i < items.length; i++)
+              DropdownMenuItem<String>(
+                value: items[i],
+                child: Text(
+                  tx(labels != null && i < labels.length ? labels[i] : items[i]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: onChanged,
+        ),
       ),
     );
   }
@@ -570,18 +548,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     return Container(
       constraints: const BoxConstraints(minHeight: 270),
       padding: EdgeInsets.all(AdminBreakpoints.cardPadding(context)),
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: LayoutBuilder(
         builder: (context, c) {
           final compact = c.maxWidth < 360;
@@ -749,18 +716,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     return Container(
       constraints: const BoxConstraints(minHeight: 270),
       padding: EdgeInsets.all(AdminBreakpoints.cardPadding(context)),
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -892,18 +848,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     return Container(
       constraints: const BoxConstraints(minHeight: 270),
       padding: EdgeInsets.all(AdminBreakpoints.cardPadding(context)),
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AdminSurfaces.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -970,19 +915,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
   // 4. BOTTOM TABLE CARD: DRIVER PERFORMANCE (Matching Screenshot)
   // ============================================================================
   Widget _buildDriverPerformanceCard() {
+    final surfaces = AdminSurfaces.of(context);
     return Container(
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: surfaces.cardDecoration(),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1055,10 +991,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                           decoration: BoxDecoration(
-                            color: AdminSurfaces.of(context).mutedFill,
+                            color: surfaces.mutedFill,
                             border: Border(
-                              top: BorderSide(color: AdminSurfaces.of(context).hairline),
-                              bottom: BorderSide(color: AdminSurfaces.of(context).hairline),
+                              bottom: BorderSide(color: surfaces.hairline),
                             ),
                           ),
                           child: Row(

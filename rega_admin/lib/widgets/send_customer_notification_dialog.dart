@@ -6,7 +6,6 @@ import '../core/api/api_client.dart';
 import '../core/localization/app_strings.dart';
 import '../core/theme/admin_breakpoints.dart';
 import '../core/theme/app_theme.dart';
-import '../rega_colors.dart';
 import '../rega_i18n.dart';
 
 /// Shared admin dialog: create/send an in-app notification to customers.
@@ -71,15 +70,17 @@ Future<bool> showSendCustomerNotificationDialog(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      tx(
-                        forcedSelected && (preselectedLabel?.trim().isNotEmpty ?? false)
-                            ? 'ئاگاداری تایبەت بۆ: $preselectedLabel'
-                            : 'ئەم نامەیە جیاوازە لە زەنگی ناوخۆیی ئەدمین — ڕاستەوخۆ دەچێتە سندوقی ئاگاداری ئەپی کڕیار (داشکاندن / پرۆمۆشن / نامەی تایبەت).',
+                    if (forcedSelected && (preselectedLabel?.trim().isNotEmpty ?? false)) ...[
+                      Text(
+                        tx('ئاگاداری تایبەت بۆ: $preselectedLabel'),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: AdminSurfaces.of(ctx).textSecondary,
+                        ),
                       ),
-                      style: TextStyle(fontSize: 12, color: RC.fg(Colors.black54), height: 1.35),
-                    ),
-                    const SizedBox(height: 14),
+                      const SizedBox(height: 14),
+                    ],
                     if (!forcedSelected) ...[
                       DropdownButtonFormField<String>(
                         isExpanded: true,
@@ -138,14 +139,18 @@ Future<bool> showSendCustomerNotificationDialog(
                               ? 'بارکردنی کڕیاران...'
                               : '${selectedIds.length} کڕیار هەڵبژێردرا · ${filtered.length} نیشان دراو',
                         ),
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: RC.fg(Colors.black54)),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AdminSurfaces.of(ctx).textSecondary,
+                        ),
                       ),
                       if (!forcedSelected) ...[
                         const SizedBox(height: 6),
                         Container(
                           height: math.min(180.0, AdminBreakpoints.dialogMaxHeight(ctx, fraction: 0.28)),
                           decoration: BoxDecoration(
-                            border: Border.all(color: RC.bg(Colors.black12)),
+                            border: Border.all(color: AdminSurfaces.of(ctx).hairline),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: loadingCustomers
@@ -223,7 +228,7 @@ Future<bool> showSendCustomerNotificationDialog(
               onPressed: saving ? null : () => Navigator.pop(ctx, false),
               child: Text(AppStrings.tr('cancel', lang)),
             ),
-            ElevatedButton.icon(
+            ElevatedButton(
               onPressed: saving
                   ? null
                   : () async {
@@ -265,8 +270,13 @@ Future<bool> showSendCustomerNotificationDialog(
                         }
                       }
                     },
-              icon: const Icon(Icons.send_rounded, size: 16),
-              label: Text(tx('ناردن بۆ کڕیاران')),
+              child: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : Text(tx('ناردن بۆ کڕیاران')),
             ),
           ],
         );

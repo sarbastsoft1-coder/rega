@@ -43,6 +43,9 @@ class _MarketingScreenState extends State<MarketingScreen>
   final Set<int> _bannerSelectedIds = {};
   final Set<int> _notificationSelectedIds = {};
   bool _bulkBusy = false;
+  final _couponSearchCtrl = TextEditingController();
+  String _couponStatusFilter = 'all';
+  String _couponTypeFilter = 'all';
 
   bool get _notificationsOnly => widget.mode == MarketingMode.notifications;
 
@@ -71,6 +74,7 @@ class _MarketingScreenState extends State<MarketingScreen>
   @override
   void dispose() {
     _tabCtrl?.dispose();
+    _couponSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -149,6 +153,764 @@ class _MarketingScreenState extends State<MarketingScreen>
         1 => _bannerIds,
         _ => _notificationIds,
       };
+
+  int get _couponActiveCount =>
+      _coupons.where((c) => (c as Map)['is_active'] == true).length;
+
+  int get _couponInactiveCount => _coupons.length - _couponActiveCount;
+
+  List<Map<String, dynamic>> get _filteredCoupons {
+    final q = _couponSearchCtrl.text.trim().toLowerCase();
+    return _coupons
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((c) {
+      if (q.isNotEmpty) {
+        final code = c['code']?.toString().toLowerCase() ?? '';
+        final title = c['title_ku']?.toString().toLowerCase() ?? '';
+        if (!code.contains(q) && !title.contains(q)) return false;
+      }
+      if (_couponStatusFilter == 'active' && c['is_active'] != true) return false;
+      if (_couponStatusFilter == 'inactive' && c['is_active'] == true) return false;
+      if (_couponTypeFilter != 'all') {
+        final t = c['discount_type']?.toString() ?? '';
+        if (t != _couponTypeFilter) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  TextStyle get _tableHeaderStyle => TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        color: AdminSurfaces.of(context).textSecondary,
+      );
+
+  String _discountTypeLabel(String? type) {
+    switch (type) {
+      case 'percentage':
+        return tx('ڕێژەی سەدی (%)');
+      case 'free_delivery':
+        return tx('گەیاندنی بێبەرامبەر (Free Delivery)');
+      case 'fixed':
+      default:
+        return tx('بڕی جێگیر بە دینار (Fixed IQD)');
+    }
+  }
+
+  String _formatCouponDiscountValue(Map<String, dynamic> c) {
+    final type = c['discount_type']?.toString() ?? 'fixed';
+  final val = c['discount_value'];
+    if (type == 'percentage') {
+      return '${val ?? 0}%';
+    }
+    if (type == 'free_delivery') {
+      return '—';
+    }
+    return formatIqd(val as num?, lang: widget.lang);
+  }
+
+  Widget _couponActiveBadge(bool active) {
+    final status = active ? 'active' : 'inactive';
+    return StatusBadge(status: status, lang: widget.lang);
+  }
+
+  Widget _buildMarketingTopHeader() {
+    final title = _notificationsOnly
+        ? tx('ئاگاداری بۆ ئەپی کڕیار')
+        : AppStrings.tr('nav_marketing', widget.lang);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final titleSize = w < 400 ? 18.0 : 22.0;
+        final titleBlock = Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: titleSize,
+            fontWeight: FontWeight.w900,
+            color: AdminSurfaces.of(context).textPrimary,
+          ),
+        );
+        final trailing = BulkDeleteBar(
+          lang: widget.lang,
+          selectionMode: _selectionMode,
+          selectedCount: _activeSelectedIds.length,
+          totalCount: _activeListIds.length,
+          busy: _bulkBusy,
+          onToggleSelectionMode: _toggleSelectionMode,
+          onSelectAll: _selectAllActive,
+          onClearSelection: _clearSelection,
+          onDeleteSelected: _runBulkDeleteSelected,
+          onDeleteAll: _runBulkDeleteAll,
+        );
+        if (w < AdminBreakpoints.headerCompact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              titleBlock,
+              const SizedBox(height: 10),
+              trailing,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: titleBlock),
+            const SizedBox(width: 12),
+            trailing,
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildFilterDropdown({
+    required String label,
+    required String value,
+    required List<String> items,
+    required List<String> labels,
+    required ValueChanged<String?> onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tx(label),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: RC.fg(const Color(0xFF64748B)),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: AdminSurfaces.of(context).card,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: value,
+              isExpanded: true,
+              isDense: true,
+              icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(const Color(0xFF64748B))),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AdminSurfaces.of(context).textPrimary,
+              ),
+              items: [
+                for (var i = 0; i < items.length; i++)
+                  DropdownMenuItem<String>(
+                    value: items[i],
+                    child: Text(
+                      tx(i < labels.length ? labels[i] : items[i]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCouponKpiRow() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final gap = adminKpiGap(width);
+        final cols = width >= 720 ? 3 : (width >= 400 ? 2 : 1);
+        final cardWidth = AdminBreakpoints.cardWidth(width, cols, gap);
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            SizedBox(
+              width: cardWidth,
+              child: AdminKpiTile(
+                title: tx('کۆی کۆدەکان'),
+                value: '${_coupons.length}',
+                icon: Icons.local_offer_outlined,
+                iconBg: RC.bg(const Color(0xFFFFEDD5)),
+                iconColor: RC.fg(const Color(0xFFEA580C)),
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              child: AdminKpiTile(
+                title: AppStrings.tr('active', widget.lang),
+                value: '$_couponActiveCount',
+                icon: Icons.check_circle_outline_rounded,
+                iconBg: RC.bg(const Color(0xFFDCFCE7)),
+                iconColor: RC.fg(const Color(0xFF16A34A)),
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              child: AdminKpiTile(
+                title: AppStrings.tr('inactive', widget.lang),
+                value: '$_couponInactiveCount',
+                icon: Icons.remove_circle_outline_rounded,
+                iconBg: RC.bg(const Color(0xFFF1F5F9)),
+                iconColor: RC.fg(const Color(0xFF64748B)),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildCouponFiltersBar() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final gap = 12.0;
+        final cols = w < 520 ? 1 : (w < 900 ? 2 : 3);
+        final itemWidth = cols == 1 ? w : AdminBreakpoints.cardWidth(w, cols, gap);
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            SizedBox(
+              width: itemWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tx('گەڕان'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: RC.fg(const Color(0xFF64748B)),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _couponSearchCtrl,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: tx('کۆد یان ناونیشان'),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              width: itemWidth,
+              child: _buildFilterDropdown(
+                label: AppStrings.tr('customer_status_filter', widget.lang),
+                value: _couponStatusFilter,
+                items: const ['all', 'active', 'inactive'],
+                labels: [
+                  AppStrings.tr('all_statuses', widget.lang),
+                  AppStrings.tr('active', widget.lang),
+                  AppStrings.tr('inactive', widget.lang),
+                ],
+                onChanged: (v) => setState(() => _couponStatusFilter = v ?? 'all'),
+              ),
+            ),
+            SizedBox(
+              width: itemWidth,
+              child: _buildFilterDropdown(
+                label: tx('جۆری داشکاندن'),
+                value: _couponTypeFilter,
+                items: const ['all', 'fixed', 'percentage', 'free_delivery'],
+                labels: [
+                  AppStrings.tr('all_statuses', widget.lang),
+                  tx('بڕی جێگیر'),
+                  tx('ڕێژەی سەدی'),
+                  tx('گەیاندنی بێبەرامبەر'),
+                ],
+                onChanged: (v) => setState(() => _couponTypeFilter = v ?? 'all'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _couponRowActions(Map<String, dynamic> c, {bool compact = false}) {
+    final active = c['is_active'] == true;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.edit_outlined, color: RegaColors.blue, size: 20),
+          tooltip: tx('دەستکاریکردن'),
+          onPressed: () => _showCouponDialog(existing: c),
+        ),
+        if (!compact)
+          Switch(
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            value: active,
+            onChanged: (v) async {
+              await widget.api.updateCoupon(c['id'] as int, {'is_active': v});
+              _load();
+            },
+          ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.delete_outline, color: RegaColors.crimson),
+          onPressed: () async {
+            await widget.api.deleteCoupon(c['id'] as int);
+            _load();
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCouponMobileCard(Map<String, dynamic> c) {
+    final surfaces = AdminSurfaces.of(context);
+    final itemId = (c['id'] as num?)?.toInt();
+    final selected = itemId != null && _couponSelectedIds.contains(itemId);
+    final active = c['is_active'] == true;
+    return Material(
+      color: selected ? RegaColors.orange.withValues(alpha: 0.08) : Colors.transparent,
+      child: InkWell(
+        onTap: _selectionMode && itemId != null ? () => _toggleItemSelected(itemId) : null,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_selectionMode && itemId != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: BulkSelectBadge(
+                        selected: selected,
+                        onChanged: (_) => _toggleItemSelected(itemId),
+                      ),
+                    ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tx(c['code']?.toString() ?? ''),
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          tx(c['title_ku']?.toString() ?? ''),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _couponActiveBadge(active),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                tx('${ _discountTypeLabel(c['discount_type']?.toString())} · ${_formatCouponDiscountValue(c)} · بەکارهاتوو: ${c['used_count'] ?? 0}'),
+                style: TextStyle(fontSize: 11.5, color: surfaces.textSecondary),
+              ),
+              Text(
+                tx('کەمترین داواکاری: ${formatIqd(c['min_order_amount'] as num?, lang: widget.lang)}'),
+                style: TextStyle(fontSize: 11.5, color: surfaces.textSecondary),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: active,
+                onChanged: (v) async {
+                  await widget.api.updateCoupon(c['id'] as int, {'is_active': v});
+                  _load();
+                },
+                title: Text(tx('چالاکە'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: _couponRowActions(c, compact: true),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCouponsTableCard(List<Map<String, dynamic>> list) {
+    final surfaces = AdminSurfaces.of(context);
+    Widget emptyState() => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 40),
+          child: Center(
+            child: Text(
+              tx('هیچ کۆدێک نەدۆزرایەوە'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: RC.fg(const Color(0xFF94A3B8)),
+              ),
+            ),
+          ),
+        );
+
+    return Container(
+      decoration: surfaces.cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 820) {
+                return Column(
+                  children: [
+                    if (list.isEmpty) emptyState() else ...list.map(_buildCouponMobileCard),
+                  ],
+                );
+              }
+              const tableWidth = 1100.0;
+              return Scrollbar(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: tableWidth,
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: surfaces.mutedFill,
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                            border: Border(bottom: BorderSide(color: surfaces.hairline)),
+                          ),
+                          child: Row(
+                            children: [
+                              SizedBox(width: 100, child: Text(tx('کۆد'), style: _tableHeaderStyle)),
+                              const SizedBox(width: 8),
+                              Expanded(flex: 3, child: Text(tx('ناونیشان'), style: _tableHeaderStyle)),
+                              const SizedBox(width: 8),
+                              Expanded(flex: 2, child: Text(tx('جۆری داشکاندن'), style: _tableHeaderStyle)),
+                              const SizedBox(width: 8),
+                              SizedBox(width: 96, child: Text(tx('بڕ'), textAlign: TextAlign.center, style: _tableHeaderStyle)),
+                              const SizedBox(width: 8),
+                              SizedBox(width: 72, child: Text(tx('بەکارهاتوو'), textAlign: TextAlign.center, style: _tableHeaderStyle)),
+                              const SizedBox(width: 8),
+                              SizedBox(width: 110, child: Text(tx('کەمترین داواکاری'), textAlign: TextAlign.center, style: _tableHeaderStyle)),
+                              const SizedBox(width: 8),
+                              SizedBox(width: 88, child: Text(AppStrings.tr('col_status', widget.lang), textAlign: TextAlign.center, style: _tableHeaderStyle)),
+                              const SizedBox(width: 8),
+                              SizedBox(width: 132, child: Text(AppStrings.tr('col_action', widget.lang), textAlign: TextAlign.end, style: _tableHeaderStyle)),
+                            ],
+                          ),
+                        ),
+                        if (list.isEmpty)
+                          emptyState()
+                        else
+                          ListView.separated(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: list.length,
+                            separatorBuilder: (_, _) => Divider(height: 1, color: surfaces.hairline),
+                            itemBuilder: (context, index) {
+                              final c = list[index];
+                              final itemId = (c['id'] as num?)?.toInt();
+                              final selected = itemId != null && _couponSelectedIds.contains(itemId);
+                              final active = c['is_active'] == true;
+                              return Material(
+                                color: selected ? RegaColors.orange.withValues(alpha: 0.08) : Colors.transparent,
+                                child: InkWell(
+                                  onTap: _selectionMode && itemId != null
+                                      ? () => _toggleItemSelected(itemId)
+                                      : null,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                                    child: Row(
+                                      children: [
+                                        if (_selectionMode && itemId != null)
+                                          Padding(
+                                            padding: const EdgeInsetsDirectional.only(end: 8),
+                                            child: BulkSelectBadge(
+                                              selected: selected,
+                                              onChanged: (_) => _toggleItemSelected(itemId),
+                                            ),
+                                          ),
+                                        SizedBox(
+                                          width: 100,
+                                          child: Text(
+                                            tx(c['code']?.toString() ?? ''),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 3,
+                                          child: Text(
+                                            tx(c['title_ku']?.toString() ?? ''),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Text(
+                                            _discountTypeLabel(c['discount_type']?.toString()),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontSize: 11.5, color: surfaces.textSecondary),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        SizedBox(
+                                          width: 96,
+                                          child: Text(
+                                            _formatCouponDiscountValue(c),
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        SizedBox(
+                                          width: 72,
+                                          child: Text(
+                                            '${c['used_count'] ?? 0}',
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        SizedBox(
+                                          width: 110,
+                                          child: Text(
+                                            formatIqd(c['min_order_amount'] as num?, lang: widget.lang),
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontSize: 11.5, color: surfaces.textSecondary),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        SizedBox(
+                                          width: 88,
+                                          child: Center(child: _couponActiveBadge(active)),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        SizedBox(width: 132, child: _couponRowActions(c)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCouponsTab() {
+    final filtered = _filteredCoupons;
+    final pad = AdminBreakpoints.pagePadH(context);
+    return ListView(
+      padding: EdgeInsets.all(pad),
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: ElevatedButton(
+            onPressed: () => _showCouponDialog(),
+            child: Text(tx('دروستکردنی کۆدی نوێ')),
+          ),
+        ),
+        const SizedBox(height: 14),
+        _buildCouponKpiRow(),
+        const SizedBox(height: 14),
+        _buildCouponFiltersBar(),
+        const SizedBox(height: 14),
+        _buildCouponsTableCard(filtered),
+      ],
+    );
+  }
+
+  Widget _buildBannersTab() {
+    final pad = AdminBreakpoints.pagePadH(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useGrid = constraints.maxWidth >= 900;
+        final compactBanner = constraints.maxWidth < 680;
+        return ListView(
+          padding: EdgeInsets.all(pad),
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: ElevatedButton(
+                onPressed: () => _showBannerDialog(),
+                child: Text(tx('زیادکردنی وێنەی ڕیکلام')),
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (_banners.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: Text(
+                    tx('هیچ بانەرێک نییە'),
+                    style: TextStyle(fontWeight: FontWeight.w700, color: RC.fg(Colors.black54)),
+                  ),
+                ),
+              )
+            else if (useGrid && !compactBanner)
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 1.55,
+                ),
+                itemCount: _banners.length,
+                itemBuilder: (_, i) => _buildBannerTile(_banners[i] as Map<String, dynamic>),
+              )
+            else
+              ..._banners.map((raw) => _buildBannerTile(raw as Map<String, dynamic>)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildBannerTile(Map<String, dynamic> b) {
+    final surfaces = AdminSurfaces.of(context);
+    final itemId = (b['id'] as num?)?.toInt();
+    final selected = itemId != null && _bannerSelectedIds.contains(itemId);
+    final active = b['is_active'] == true;
+    final thumb = widget.api.resolveMediaUrl(b['image_url']?.toString());
+    final titleStr = b['title_ku']?.toString() ?? '';
+    final bannerActions = _bannerRowActions(b);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        decoration: surfaces.cardDecoration().copyWith(
+          border: selected ? Border.all(color: RegaColors.orange, width: 2) : null,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _selectionMode && itemId != null ? () => _toggleItemSelected(itemId) : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Stack(
+                children: [
+                  AspectRatio(
+                    aspectRatio: 16 / 7,
+                    child: Image.network(
+                      thumb,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        color: surfaces.chipFill,
+                        alignment: Alignment.center,
+                        child: Icon(Icons.image_outlined, color: surfaces.textTertiary),
+                      ),
+                    ),
+                  ),
+                  if (_selectionMode && itemId != null)
+                    PositionedDirectional(
+                      top: 8,
+                      start: 8,
+                      child: BulkSelectBadge(
+                        selected: selected,
+                        onChanged: (_) => _toggleItemSelected(itemId),
+                      ),
+                    ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: titleStr.trim().isEmpty
+                          ? Text(
+                              tx('بانەر #${b['id']}'),
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                            )
+                          : Text(
+                              tx(titleStr),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                            ),
+                    ),
+                    _couponActiveBadge(active),
+                    bannerActions,
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bannerRowActions(Map<String, dynamic> b) {
+    final active = b['is_active'] == true;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.edit_outlined, color: RegaColors.blue, size: 20),
+          tooltip: tx('دەستکاریکردن'),
+          onPressed: () => _showBannerDialog(existing: b),
+        ),
+        Switch(
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          value: active,
+          onChanged: (v) async {
+            await widget.api.updateBanner(b['id'] as int, {'is_active': v});
+            _load();
+          },
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.delete_outline, color: RegaColors.crimson),
+          onPressed: () async {
+            await widget.api.deleteBanner(b['id'] as int);
+            _load();
+          },
+        ),
+      ],
+    );
+  }
 
   void _toggleSelectionMode() {
     setState(() {
@@ -460,16 +1222,6 @@ class _MarketingScreenState extends State<MarketingScreen>
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        tx('ئەم وێنەیە لە سەرەکی ئەپی کڕیار وەک ڕیکلام (بانەر) دەردەکەوێت — وێنە بار بکە.'),
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: RC.fg(Colors.grey.shade700),
-                          height: 1.35,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(14),
                         child: AspectRatio(
@@ -505,7 +1257,7 @@ class _MarketingScreenState extends State<MarketingScreen>
                         ),
                       ),
                       const SizedBox(height: 12),
-                      ElevatedButton.icon(
+                      ElevatedButton(
                         onPressed: uploadingImage
                             ? null
                             : () async {
@@ -530,21 +1282,20 @@ class _MarketingScreenState extends State<MarketingScreen>
                                   setDialogState(() => uploadingImage = false);
                                 }
                               },
-                        icon: uploadingImage
+                        child: uploadingImage
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                               )
-                            : const Icon(Icons.cloud_upload_rounded, size: 20),
-                        label: Text(
-                          tx(uploadingImage
-                              ? AppStrings.tr('item_image_uploading', widget.lang)
-                              : 'هەڵبژاردن و بارکردنی وێنەی ڕیکلام'),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w900),
-                        ),
+                            : Text(
+                                tx(uploadingImage
+                                    ? AppStrings.tr('item_image_uploading', widget.lang)
+                                    : 'هەڵبژاردن و بارکردنی وێنەی ڕیکلام'),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w900),
+                              ),
                       ),
                       const SizedBox(height: 8),
                       TextButton(
@@ -588,7 +1339,7 @@ class _MarketingScreenState extends State<MarketingScreen>
                           contentPadding: EdgeInsets.zero,
                           value: isActive,
                           onChanged: (v) => setDialogState(() => isActive = v),
-                          title: Text(tx('چالاکە — لە سەرەکی ئەپ پیشان بدرێت')),
+                          title: Text(tx('چالاکە')),
                         ),
                       ],
                     ],
@@ -650,235 +1401,359 @@ class _MarketingScreenState extends State<MarketingScreen>
     }
   }
 
-  Widget _buildNotificationsPanel() {
-    final customerNotifs = _notifications.where((raw) {
-      final n = raw as Map<String, dynamic>;
-      final aud = n['target_audience']?.toString() ?? '';
-      final type = n['type']?.toString() ?? '';
-      if (type == 'order') return false;
-      if (aud == 'customers' || aud == 'all') return true;
-      // Selected-customer campaigns (fan-out) — ignore operational specific_user rows.
-      if (aud == 'specific_user') {
-        return n['campaign_id'] != null || type == 'general';
-      }
-      return false;
-    }).toList();
+  List<Map<String, dynamic>> get _customerNotifications {
+    return _notifications
+        .where((raw) {
+          final n = raw as Map<String, dynamic>;
+          final aud = n['target_audience']?.toString() ?? '';
+          final type = n['type']?.toString() ?? '';
+          if (type == 'order') return false;
+          if (aud == 'customers' || aud == 'all') return true;
+          if (aud == 'specific_user') {
+            return n['campaign_id'] != null || type == 'general';
+          }
+          return false;
+        })
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
 
-    final pad = AdminBreakpoints.pagePadH(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final narrow = constraints.maxWidth < AdminBreakpoints.phone;
-        return ListView(
-          padding: EdgeInsets.all(pad),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: RegaColors.gold.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: RegaColors.gold.withValues(alpha: 0.35)),
-              ),
-              child: Text(
-                tx('ناردنی ئاگاداری (Outbound) — داشکاندن، پرۆمۆشن یان نامەی تایبەت بۆ کڕیاران. جیاوازە لە زەنگی چاوەڕوانی ناوخۆیی ئەدمین.'),
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.35),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: ElevatedButton.icon(
-                onPressed: _showBroadcastDialog,
-                icon: const Icon(Icons.campaign_rounded, size: 18),
-                label: Text(tx('ناردنی ئاگاداری نوێ')),
-              ),
-            ),
-            const SizedBox(height: 14),
-            if (customerNotifs.isEmpty)
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: Text(
-                    tx('هیچ ئاگادارییەک نەنێردراوە — یەکەم ئاگاداری بنێرە'),
-                    style: TextStyle(fontWeight: FontWeight.w700, color: RC.fg(Colors.black54)),
+  String _notificationAudienceLabel(Map<String, dynamic> n) {
+    final aud = n['target_audience']?.toString() ?? 'customers';
+    final recipients = (n['recipient_count'] as num?)?.toInt() ?? 1;
+    if (aud == 'specific_user') return tx('کڕیاری هەڵبژێردراو ($recipients)');
+    if (aud == 'all') return tx('هەموو بەکارهێنەران');
+    return tx('هەموو کڕیاران ($recipients)');
+  }
+
+  Widget _buildNotificationMobileCard(Map<String, dynamic> n) {
+    final surfaces = AdminSurfaces.of(context);
+    final id = (n['id'] as num?)?.toInt();
+    final selected = id != null && _notificationSelectedIds.contains(id);
+    return Material(
+      color: selected ? RegaColors.orange.withValues(alpha: 0.08) : Colors.transparent,
+      child: InkWell(
+        onTap: _selectionMode && id != null ? () => _toggleItemSelected(id) : null,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (_selectionMode && id != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: BulkSelectBadge(
+                        selected: selected,
+                        onChanged: (_) => _toggleItemSelected(id),
+                      ),
+                    ),
+                  Expanded(
+                    child: Text(
+                      tx(n['title_ku']?.toString() ?? ''),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+                    ),
                   ),
-                ),
-              )
-            else
-              ...customerNotifs.map((raw) {
-                final n = raw as Map<String, dynamic>;
-                final aud = n['target_audience']?.toString() ?? 'customers';
-                final recipients = (n['recipient_count'] as num?)?.toInt() ?? 1;
-                final audienceLabel = aud == 'specific_user'
-                    ? 'کڕیاری هەڵبژێردراو ($recipients)'
-                    : aud == 'all'
-                        ? 'هەموو بەکارهێنەران'
-                        : 'هەموو کڕیاران ($recipients)';
-                final id = (n['id'] as num?)?.toInt();
-                final avatar = CircleAvatar(
-                  backgroundColor: RC.bg(Color(0xFFFEF3C7)),
-                  child: Icon(Icons.campaign_rounded, color: RegaColors.goldDark),
-                );
-                final titleText = tx(n['title_ku']?.toString() ?? '');
-                final subText = tx('${n['tag'] ?? 'ئاگاداری'}  •  $audienceLabel\n'
-                    '${n['body_ku'] ?? ''}'
-                    '${n['discount_badge'] != null ? '  •  ${n['discount_badge']}' : ''}');
+                  if (id != null)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.delete_outline, color: RegaColors.crimson),
+                      onPressed: () async {
+                        await widget.api.deleteNotification(id);
+                        _load();
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                tx(n['body_ku']?.toString() ?? ''),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: surfaces.textSecondary, height: 1.35),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  _notifMetaChip(tx(n['tag']?.toString() ?? 'ئاگاداری')),
+                  _notifMetaChip(_notificationAudienceLabel(n)),
+                  if (n['discount_badge'] != null)
+                    _notifMetaChip(tx(n['discount_badge']?.toString() ?? '')),
+                  _notifMetaChip('#${n['id']}'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-                if (narrow) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                avatar,
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        titleText,
+  Widget _notifMetaChip(String label) {
+    final surfaces = AdminSurfaces.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: surfaces.chipFill,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: surfaces.textSecondary),
+      ),
+    );
+  }
+
+  Widget _buildNotificationsTableCard(List<Map<String, dynamic>> list) {
+    final surfaces = AdminSurfaces.of(context);
+    Widget emptyState() => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 40),
+          child: Center(
+            child: Text(
+              tx('هیچ ئاگادارییەک نییە'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: RC.fg(const Color(0xFF94A3B8)),
+              ),
+            ),
+          ),
+        );
+
+    return Container(
+      decoration: surfaces.cardDecoration(),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 820) {
+            return Column(
+              children: [
+                if (list.isEmpty) emptyState() else ...list.map(_buildNotificationMobileCard),
+              ],
+            );
+          }
+          const tableWidth = 1050.0;
+          return Scrollbar(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(
+                width: tableWidth,
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: surfaces.mutedFill,
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                        border: Border(bottom: BorderSide(color: surfaces.hairline)),
+                      ),
+                      child: Row(
+                        children: [
+                          SizedBox(width: 52, child: Text(tx('ID'), style: _tableHeaderStyle)),
+                          const SizedBox(width: 8),
+                          Expanded(flex: 3, child: Text(tx('سەردێڕ'), style: _tableHeaderStyle)),
+                          const SizedBox(width: 8),
+                          Expanded(flex: 4, child: Text(tx('ناوەڕۆک'), style: _tableHeaderStyle)),
+                          const SizedBox(width: 8),
+                          Expanded(flex: 2, child: Text(tx('ئامانج'), style: _tableHeaderStyle)),
+                          const SizedBox(width: 8),
+                          SizedBox(width: 64, child: Text(tx('وەرگر'), textAlign: TextAlign.center, style: _tableHeaderStyle)),
+                          const SizedBox(width: 8),
+                          SizedBox(width: 88, child: Text(tx('تاگ'), style: _tableHeaderStyle)),
+                          const SizedBox(width: 8),
+                          SizedBox(width: 96, child: Text(tx('باج'), style: _tableHeaderStyle)),
+                          const SizedBox(width: 8),
+                          SizedBox(width: 48, child: Text('', textAlign: TextAlign.end, style: _tableHeaderStyle)),
+                        ],
+                      ),
+                    ),
+                    if (list.isEmpty)
+                      emptyState()
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: list.length,
+                        separatorBuilder: (_, _) => Divider(height: 1, color: surfaces.hairline),
+                        itemBuilder: (context, index) {
+                          final n = list[index];
+                          final id = (n['id'] as num?)?.toInt();
+                          final selected = id != null && _notificationSelectedIds.contains(id);
+                          return Material(
+                            color: selected ? RegaColors.orange.withValues(alpha: 0.08) : Colors.transparent,
+                            child: InkWell(
+                              onTap: _selectionMode && id != null ? () => _toggleItemSelected(id) : null,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                                child: Row(
+                                  children: [
+                                    if (_selectionMode && id != null)
+                                      Padding(
+                                        padding: const EdgeInsetsDirectional.only(end: 8),
+                                        child: BulkSelectBadge(
+                                          selected: selected,
+                                          onChanged: (_) => _toggleItemSelected(id),
+                                        ),
+                                      ),
+                                    SizedBox(
+                                      width: 52,
+                                      child: Text(
+                                        '#$id',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12,
+                                          color: surfaces.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      flex: 3,
+                                      child: Text(
+                                        tx(n['title_ku']?.toString() ?? ''),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      flex: 4,
+                                      child: Text(
+                                        tx(n['body_ku']?.toString() ?? ''),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontWeight: FontWeight.w800),
+                                        style: TextStyle(fontSize: 11.5, color: surfaces.textSecondary, height: 1.3),
                                       ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        subText,
-                                        maxLines: 3,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      flex: 2,
+                                      child: Text(
+                                        _notificationAudienceLabel(n),
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontSize: 12, color: AdminSurfaces.of(context).textSecondary),
+                                        style: TextStyle(fontSize: 11.5, color: surfaces.textSecondary),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    SizedBox(
+                                      width: 64,
+                                      child: Text(
+                                        '${n['recipient_count'] ?? 1}',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    SizedBox(
+                                      width: 88,
+                                      child: Text(
+                                        tx(n['tag']?.toString() ?? '—'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 11.5, color: surfaces.textSecondary),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    SizedBox(
+                                      width: 96,
+                                      child: Text(
+                                        tx(n['discount_badge']?.toString() ?? '—'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 11.5, color: surfaces.textSecondary),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    SizedBox(
+                                      width: 48,
+                                      child: id == null
+                                          ? null
+                                          : IconButton(
+                                              visualDensity: VisualDensity.compact,
+                                              icon: const Icon(Icons.delete_outline, color: RegaColors.crimson),
+                                              onPressed: () async {
+                                                await widget.api.deleteNotification(id);
+                                                _load();
+                                              },
+                                            ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
-                            if (id != null) ...[
-                              const SizedBox(height: 4),
-                              Align(
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  icon: const Icon(Icons.delete_outline, color: RegaColors.crimson),
-                                  onPressed: () async {
-                                    await widget.api.deleteNotification(id);
-                                    _load();
-                                  },
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                          );
+                        },
                       ),
-                    ),
-                  );
-                }
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
-                  final selected =
-                      id != null && _notificationSelectedIds.contains(id);
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Card(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: selected
-                            ? const BorderSide(color: RegaColors.orange, width: 2)
-                            : BorderSide.none,
-                      ),
-                      child: InkWell(
-                        onTap: _selectionMode && id != null
-                            ? () => _toggleItemSelected(id)
-                            : null,
-                        borderRadius: BorderRadius.circular(12),
-                        child: ListTile(
-                        leading: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_selectionMode && id != null)
-                              Padding(
-                                padding: const EdgeInsetsDirectional.only(end: 6),
-                                child: BulkSelectBadge(
-                                  selected: selected,
-                                  onChanged: (_) => _toggleItemSelected(id),
-                                ),
-                              ),
-                            avatar,
-                          ],
-                        ),
-                        title: Text(
-                          titleText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        subtitle: Text(
-                          subText,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        isThreeLine: true,
-                        trailing: id == null
-                            ? null
-                            : IconButton(
-                                icon: const Icon(Icons.delete_outline, color: RegaColors.crimson),
-                                onPressed: () async {
-                                  await widget.api.deleteNotification(id);
-                                  _load();
-                                },
-                              ),
-                      ),
-                      ),
-                    ),
-                  );
-              }),
-          ],
-        );
-      },
+  Widget _buildNotificationsPanel() {
+    final customerNotifs = _customerNotifications;
+    final pad = AdminBreakpoints.pagePadH(context);
+    return ListView(
+      padding: EdgeInsets.all(pad),
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: ElevatedButton(
+            onPressed: _showBroadcastDialog,
+            child: Text(tx('ناردنی ئاگاداری نوێ')),
+          ),
+        ),
+        const SizedBox(height: 14),
+        _buildNotificationsTableCard(customerNotifs),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final pad = AdminBreakpoints.pagePadH(context);
+    final surfaces = AdminSurfaces.of(context);
+    final customerNotifCount = _customerNotifications.length;
     return Column(
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(pad, pad < 16 ? 10 : 18, pad, 6),
-          child: SectionHeader(
-            title: _notificationsOnly ? 'ئاگاداری بۆ ئەپی کڕیار' : AppStrings.tr('nav_marketing', widget.lang),
-            subtitle: _notificationsOnly
-                ? 'ناردنی داشکاندن و ئاگاداری — دەردەکەوێت لە نۆتیفیکەیشنی ئەپی کڕیار'
-                : 'بەڕێوەبردنی کۆدەکانی داشکاندن، بانەرەکانی ئەپ و ناردنی نامەی گشتی',
-            trailing: BulkDeleteBar(
-              lang: widget.lang,
-              selectionMode: _selectionMode,
-              selectedCount: _activeSelectedIds.length,
-              totalCount: _activeListIds.length,
-              busy: _bulkBusy,
-              onToggleSelectionMode: _toggleSelectionMode,
-              onSelectAll: _selectAllActive,
-              onClearSelection: _clearSelection,
-              onDeleteSelected: _runBulkDeleteSelected,
-              onDeleteAll: _runBulkDeleteAll,
-            ),
-          ),
+          child: _buildMarketingTopHeader(),
         ),
         if (!_notificationsOnly && _tabCtrl != null)
-          TabBar(
-            controller: _tabCtrl,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [
-              Tab(text: tx('🎟️ کۆدەکانی داشکاندن (${_coupons.length})')),
-              Tab(text: tx('🖼️ بانەرەکان (${_banners.length})')),
-              Tab(text: tx('🔔 ئاگادارکردنەوەکان (${_notifications.length})')),
-            ],
+          Material(
+            color: surfaces.elevated,
+            child: TabBar(
+              controller: _tabCtrl,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+              indicatorColor: RegaColors.orange,
+              labelColor: RegaColors.orange,
+              unselectedLabelColor: surfaces.textSecondary,
+              labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              dividerColor: surfaces.hairline,
+              tabs: [
+                Tab(text: tx('کۆدەکانی داشکاندن (${_coupons.length})')),
+                Tab(text: tx('بانەرەکان (${_banners.length})')),
+                Tab(text: tx('ئاگادارکردنەوەکان ($customerNotifCount)')),
+              ],
+            ),
           ),
         Expanded(
           child: _loading
@@ -888,350 +1763,13 @@ class _MarketingScreenState extends State<MarketingScreen>
                   : _notificationsOnly
                       ? _buildNotificationsPanel()
                       : TabBarView(
-                      controller: _tabCtrl,
-                      children: [
-                        // Coupons
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final compactCoupon = constraints.maxWidth < 700;
-                            return ListView(
-                              padding: EdgeInsets.all(AdminBreakpoints.pagePadH(context)),
-                              children: [
-                                Align(
-                                  alignment: AlignmentDirectional.centerEnd,
-                                  child: ElevatedButton.icon(
-                                    onPressed: () => _showCouponDialog(),
-                                    icon: const Icon(Icons.local_offer_rounded, size: 18),
-                                    label: Text(tx('دروستکردنی کۆدی نوێ')),
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                                ..._coupons.map((raw) {
-                                  final c = raw as Map<String, dynamic>;
-                                  final itemId = (c['id'] as num?)?.toInt();
-                                  final selected = itemId != null && _couponSelectedIds.contains(itemId);
-                                  final active = c['is_active'] == true;
-                                  final actions = Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        visualDensity: VisualDensity.compact,
-                                        icon: const Icon(Icons.edit_rounded, color: RegaColors.blue, size: 20),
-                                        tooltip: tx('دەستکاریکردن'),
-                                        onPressed: () => _showCouponDialog(existing: c),
-                                      ),
-                                      Switch(
-                                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                        value: active,
-                                        onChanged: (v) async {
-                                          await widget.api.updateCoupon(c['id'] as int, {'is_active': v});
-                                          _load();
-                                        },
-                                      ),
-                                      IconButton(
-                                        visualDensity: VisualDensity.compact,
-                                        icon: const Icon(Icons.delete_outline, color: RegaColors.crimson),
-                                        onPressed: () async {
-                                          await widget.api.deleteCoupon(c['id'] as int);
-                                          _load();
-                                        },
-                                      ),
-                                    ],
-                                  );
-                                  final codeBadge = Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: RegaColors.gold,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 140),
-                                      child: Text(
-                                        tx(c['code']?.toString() ?? ''),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                          color: RC.fg(Color(0xFF0F172A)),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: Card(
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        side: selected
-                                            ? const BorderSide(color: RegaColors.orange, width: 2)
-                                            : BorderSide.none,
-                                      ),
-                                      child: InkWell(
-                                        onTap: _selectionMode && itemId != null
-                                            ? () => _toggleItemSelected(itemId)
-                                            : null,
-                                        borderRadius: BorderRadius.circular(12),
-                                        child: compactCoupon
-                                          ? Padding(
-                                              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  Row(
-                                                    children: [
-                                                      if (_selectionMode && itemId != null)
-                                                        Padding(
-                                                          padding: const EdgeInsetsDirectional.only(end: 8),
-                                                          child: BulkSelectBadge(
-                                                            selected: selected,
-                                                            onChanged: (_) => _toggleItemSelected(itemId),
-                                                          ),
-                                                        ),
-                                                      codeBadge,
-                                                      const SizedBox(width: 10),
-                                                      Expanded(
-                                                        child: Text(
-                                                          tx(c['title_ku']?.toString() ?? ''),
-                                                          maxLines: 2,
-                                                          overflow: TextOverflow.ellipsis,
-                                                          style: const TextStyle(fontWeight: FontWeight.w800),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  const SizedBox(height: 8),
-                                                  Text(
-                                                    tx('بەکارهاتووە: ${c['used_count'] ?? 0} جار  •  کەمترین داواکاری: ${formatIqd(c['min_order_amount'] as num?, lang: widget.lang)}'),
-                                                    style: TextStyle(fontSize: 12, color: RC.fg(Colors.grey.shade700)),
-                                                  ),
-                                                  Align(alignment: AlignmentDirectional.centerEnd, child: actions),
-                                                ],
-                                              ),
-                                            )
-                                          : ListTile(
-                                              leading: codeBadge,
-                                              title: Text(
-                                                tx(c['title_ku']?.toString() ?? ''),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(fontWeight: FontWeight.w800),
-                                              ),
-                                              subtitle: Text(
-                                                tx('بەکارهاتووە: ${c['used_count'] ?? 0} جار  •  کەمترین داواکاری: ${formatIqd(c['min_order_amount'] as num?, lang: widget.lang)}'),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                              trailing: actions,
-                                            ),
-                                      ),
-                                    ),
-                                  );
-                                }),
-                              ],
-                            );
-                          },
+                          controller: _tabCtrl,
+                          children: [
+                            _buildCouponsTab(),
+                            _buildBannersTab(),
+                            _buildNotificationsPanel(),
+                          ],
                         ),
-
-                        // Banners / home reklaming
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final compactBanner = constraints.maxWidth < 680;
-                            return ListView(
-                              padding: EdgeInsets.all(AdminBreakpoints.pagePadH(context)),
-                              children: [
-                                Card(
-                                  color: RC.bg(const Color(0xFFFFFBEB)),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(14),
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.campaign_rounded, color: RC.fg(const Color(0xFFB45309))),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(
-                                            tx('وێنەی ڕیکلام بۆ سەرەکی ئەپی کڕیار بار بکە — دوای پاشەکەوتکردن لە بانەری سەرەوە دەردەکەوێت.'),
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 13,
-                                              color: RC.fg(const Color(0xFF78350F)),
-                                              height: 1.35,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Align(
-                                  alignment: AlignmentDirectional.centerEnd,
-                                  child: ElevatedButton.icon(
-                                    onPressed: () => _showBannerDialog(),
-                                    icon: const Icon(Icons.add_photo_alternate_rounded, size: 18),
-                                    label: Text(tx('زیادکردنی وێنەی ڕیکلام')),
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                                ..._banners.map((raw) {
-                                  final b = raw as Map<String, dynamic>;
-                                  final itemId = (b['id'] as num?)?.toInt();
-                                  final selected = itemId != null && _bannerSelectedIds.contains(itemId);
-                                  final active = b['is_active'] == true;
-                                  final thumb = widget.api.resolveMediaUrl(b['image_url']?.toString());
-                                  final titleStr = b['title_ku']?.toString() ?? '';
-                                  final subStr = b['subtitle_ku']?.toString() ?? '';
-                                  final bannerActions = <Widget>[
-                                    IconButton(
-                                      visualDensity: VisualDensity.compact,
-                                      icon: const Icon(Icons.edit_rounded, color: RegaColors.blue, size: 20),
-                                      tooltip: tx('دەستکاریکردن'),
-                                      onPressed: () => _showBannerDialog(existing: b),
-                                    ),
-                                    Switch(
-                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                      value: active,
-                                      onChanged: (v) async {
-                                        await widget.api.updateBanner(b['id'] as int, {'is_active': v});
-                                        _load();
-                                      },
-                                    ),
-                                    IconButton(
-                                      visualDensity: VisualDensity.compact,
-                                      icon: const Icon(Icons.delete_outline, color: RegaColors.crimson),
-                                      onPressed: () async {
-                                        await widget.api.deleteBanner(b['id'] as int);
-                                        _load();
-                                      },
-                                    ),
-                                  ];
-
-                                  if (compactBanner) {
-                                    return Padding(
-                                      padding: const EdgeInsets.only(bottom: 12),
-                                      child: Card(
-                                        clipBehavior: Clip.antiAlias,
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                                          children: [
-                                            AspectRatio(
-                                              aspectRatio: 16 / 7,
-                                              child: Image.network(
-                                                thumb,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, _, _) => Container(
-                                                  color: AdminSurfaces.of(context).chipFill,
-                                                  alignment: Alignment.center,
-                                                  child: const Icon(Icons.image_rounded, size: 32),
-                                                ),
-                                              ),
-                                            ),
-                                            Padding(
-                                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  if (titleStr.trim().isNotEmpty)
-                                                    Text(
-                                                      tx(titleStr),
-                                                      maxLines: 1,
-                                                      overflow: TextOverflow.ellipsis,
-                                                      style: const TextStyle(fontWeight: FontWeight.w800),
-                                                    ),
-                                                  if (subStr.trim().isNotEmpty) ...[
-                                                    const SizedBox(height: 2),
-                                                    Text(
-                                                      tx(subStr),
-                                                      maxLines: 2,
-                                                      overflow: TextOverflow.ellipsis,
-                                                      style: TextStyle(
-                                                        fontSize: 12,
-                                                        color: AdminSurfaces.of(context).textSecondary,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                  const SizedBox(height: 4),
-                                                  Row(
-                                                    mainAxisAlignment: MainAxisAlignment.end,
-                                                    children: bannerActions,
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    );
-                                  }
-
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: Card(
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        side: selected
-                                            ? const BorderSide(color: RegaColors.orange, width: 2)
-                                            : BorderSide.none,
-                                      ),
-                                      child: InkWell(
-                                        onTap: _selectionMode && itemId != null
-                                            ? () => _toggleItemSelected(itemId)
-                                            : null,
-                                        borderRadius: BorderRadius.circular(12),
-                                        child: ListTile(
-                                          leading: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              if (_selectionMode && itemId != null)
-                                                Padding(
-                                                  padding: const EdgeInsetsDirectional.only(end: 6),
-                                                  child: BulkSelectBadge(
-                                                    selected: selected,
-                                                    onChanged: (_) => _toggleItemSelected(itemId),
-                                                  ),
-                                                ),
-                                              ClipRRect(
-                                                borderRadius: BorderRadius.circular(10),
-                                                child: SizedBox(
-                                                  width: 72,
-                                                  height: 48,
-                                                  child: Image.network(
-                                                    thumb,
-                                                    fit: BoxFit.cover,
-                                                    errorBuilder: (_, _, _) => const Icon(Icons.image_rounded),
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          title: Text(
-                                            tx(titleStr),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(fontWeight: FontWeight.w800),
-                                          ),
-                                          subtitle: Text(
-                                            tx(subStr),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          trailing: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: bannerActions,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }),
-                              ],
-                            );
-                          },
-                        ),
-
-                        // Notifications
-                        _buildNotificationsPanel(),
-                      ],
-                    ),
         ),
       ],
     );

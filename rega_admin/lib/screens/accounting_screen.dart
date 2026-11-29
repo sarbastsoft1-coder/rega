@@ -158,26 +158,15 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
                   padding: EdgeInsets.fromLTRB(padH, 16, padH, 0),
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _t('acc_title'),
-                          style: TextStyle(
-                            fontSize: MediaQuery.sizeOf(context).width < AdminBreakpoints.phone ? 18 : 22,
-                            fontWeight: FontWeight.w900,
-                            color: surfaces.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          _t('acc_subtitle'),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: surfaces.textSecondary,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      _t('acc_title'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: MediaQuery.sizeOf(context).width < AdminBreakpoints.phone ? 18 : 22,
+                        fontWeight: FontWeight.w900,
+                        color: surfaces.textPrimary,
+                      ),
                     ),
                   ),
                 ),
@@ -191,16 +180,7 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            for (final p in periods)
-                              ChoiceChip(
-                                visualDensity: VisualDensity.compact,
-                                label: Text(p.$2),
-                                selected: _period == p.$1,
-                                onSelected: (_) {
-                                  setState(() => _period = p.$1);
-                                  _loadAll();
-                                },
-                              ),
+                            for (final p in periods) _periodPill(p.$1, p.$2),
                           ],
                         ),
                       ),
@@ -222,13 +202,16 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
             controller: _tabs,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: EdgeInsets.symmetric(horizontal: AdminBreakpoints.pagePadH(context).clamp(8, 24)),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             indicatorColor: RegaColors.orange,
+            indicatorWeight: 3,
             labelColor: RegaColors.orange,
             unselectedLabelColor: surfaces.textSecondary,
             labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
             unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            dividerColor: surfaces.hairline,
+            splashFactory: InkRipple.splashFactory,
             tabs: [
               Tab(text: _t('acc_tab_dashboard')),
               Tab(text: _t('acc_tab_shops')),
@@ -274,201 +257,115 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
     final topProducts = (_dash['top_products'] as List?) ?? [];
     final defaultPct = '${_dash['commission_percentage'] ?? 20}';
 
-    final kpiCards = <Widget>[
-      StatKpiCard(
+    final kpiTiles = <Widget>[
+      _accKpiTile(
         title: _t('acc_kpi_total_orders'),
         value: '${stats['total_orders'] ?? 0}',
         icon: Icons.receipt_long_rounded,
-        accentColor: RegaColors.blue,
+        iconBg: RC.bg(const Color(0xFFEFF6FF)),
+        iconColor: RC.fg(const Color(0xFF2563EB)),
       ),
-      StatKpiCard(
+      _accKpiTile(
         title: _t('acc_kpi_completed'),
         value: '${stats['completed_orders'] ?? 0}',
         icon: Icons.check_circle_outline,
-        accentColor: RegaColors.emerald,
+        iconBg: RC.bg(const Color(0xFFDCFCE7)),
+        iconColor: RC.fg(const Color(0xFF16A34A)),
       ),
-      StatKpiCard(
+      _accKpiTile(
         title: _t('acc_kpi_cancelled'),
         value: '${stats['cancelled_orders'] ?? 0}',
         icon: Icons.cancel_outlined,
-        accentColor: RegaColors.crimson,
+        iconBg: RC.bg(const Color(0xFFFEE2E2)),
+        iconColor: RC.fg(const Color(0xFFDC2626)),
       ),
-      StatKpiCard(
+      _accKpiTile(
         title: _t('acc_kpi_total_sales'),
         value: formatIqd(stats['total_sales_revenue'] as num?, lang: _lang),
         icon: Icons.payments_outlined,
-        accentColor: RegaColors.orange,
+        iconBg: RC.bg(const Color(0xFFFFEDD5)),
+        iconColor: RC.fg(const Color(0xFFEA580C)),
       ),
-      StatKpiCard(
+      _accKpiTile(
         title: _t('acc_kpi_total_costs'),
         value: formatIqd(stats['total_product_costs'] as num?, lang: _lang),
         icon: Icons.inventory_2_outlined,
-        accentColor: RegaColors.purple,
+        iconBg: RC.bg(const Color(0xFFF3E8FF)),
+        iconColor: RC.fg(const Color(0xFF9333EA)),
       ),
-      StatKpiCard(
+      _accKpiTile(
         title: _t('acc_kpi_gross_profit'),
         value: formatIqd(stats['total_gross_profit'] as num?, lang: _lang),
         icon: Icons.trending_up_rounded,
-        accentColor: RegaColors.emeraldDark,
+        iconBg: RC.bg(const Color(0xFFDCFCE7)),
+        iconColor: RC.fg(RegaColors.emeraldDark),
       ),
-      StatKpiCard(
+      _accKpiTile(
         title: _t('acc_kpi_admin_profit'),
         value: formatIqd(stats['total_admin_profit'] as num?, lang: _lang),
         icon: Icons.account_balance_rounded,
-        accentColor: RegaColors.forestGreen,
-        subtitle: _tp('acc_default_rate', {'pct': defaultPct}),
+        iconBg: RC.bg(const Color(0xFFECFDF5)),
+        iconColor: RC.fg(RegaColors.forestGreen),
+        trend: _tp('acc_default_rate', {'pct': defaultPct}),
       ),
-      StatKpiCard(
+      _accKpiTile(
         title: _t('acc_kpi_seller_profit'),
         value: formatIqd(stats['total_seller_profit'] as num?, lang: _lang),
         icon: Icons.storefront_outlined,
-        accentColor: RegaColors.goldDark,
+        iconBg: RC.bg(const Color(0xFFFFEDD5)),
+        iconColor: RC.fg(RegaColors.goldDark),
       ),
     ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final compactList = constraints.maxWidth < 600;
-        final phoneGrid = constraints.maxWidth < 560;
-        final cols = constraints.maxWidth >= 1100 ? 4 : 2;
+        final gap = adminKpiGap(constraints.maxWidth);
+        final cols = adminKpiCols(constraints.maxWidth);
+        final cardWidth = AdminBreakpoints.cardWidth(constraints.maxWidth, cols, gap);
 
         return ListView(
           padding: EdgeInsets.symmetric(horizontal: padH, vertical: 14),
           children: [
-            GridView.builder(
-              itemCount: kpiCards.length,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                crossAxisSpacing: phoneGrid ? 8 : 12,
-                mainAxisSpacing: phoneGrid ? 8 : 12,
-                mainAxisExtent: phoneGrid ? 80 : 162,
-              ),
-              itemBuilder: (_, idx) => kpiCards[idx],
+            Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final tile in kpiTiles)
+                  SizedBox(width: cardWidth, child: tile),
+              ],
             ),
             const SizedBox(height: 20),
-            Text(_t('acc_profit_by_shop'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+            Text(_t('acc_profit_by_shop'), style: _sectionTitleStyle()),
             const SizedBox(height: 8),
-            ...byShop.take(10).map((s) {
-              final m = Map<String, dynamic>.from(s as Map);
-              Future<void> openShop() async {
-                final id = m['id'] as int?;
-                if (id == null) return;
-                final detail = await widget.api.getAccountingShop(id, period: _period);
-                if (!mounted) return;
-                _showShopDetail(detail);
-              }
-
-              final storeTitle = _localizedStoreName(m);
-              final salesSub = _tp('acc_sales_label', {
-                'amount': formatIqd(m['sales'] as num?, lang: _lang),
-              });
-              final adminEarn = formatIqd(m['admin_earnings'] as num?, lang: _lang);
-
-              if (compactList) {
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: openShop,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            storeTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            salesSub,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, color: surfaces.textSecondary),
-                          ),
-                          const SizedBox(height: 6),
-                          Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: Text(
-                              adminEarn,
-                              style: const TextStyle(fontWeight: FontWeight.w900, color: RegaColors.forestGreen),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }
-
-              return ListTile(
-                title: Text(storeTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(salesSub, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: Text(
-                  adminEarn,
-                  style: const TextStyle(fontWeight: FontWeight.w900, color: RegaColors.forestGreen),
-                ),
-                onTap: openShop,
-              );
-            }),
-            const SizedBox(height: 12),
-            Text(_t('acc_top_products'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+            if (byShop.isEmpty)
+              Text(_t('acc_no_shops'), style: TextStyle(color: surfaces.textSecondary, fontWeight: FontWeight.w600))
+            else if (compactList)
+              ...byShop.take(10).map((s) => _dashboardShopCompactRow(Map<String, dynamic>.from(s as Map), surfaces))
+            else
+              _accPanelTable(
+                rows: [
+                  for (final s in byShop.take(10))
+                    _dashboardShopPanelRow(Map<String, dynamic>.from(s as Map)),
+                ],
+              ),
+            const SizedBox(height: 16),
+            Text(_t('acc_top_products'), style: _sectionTitleStyle()),
             const SizedBox(height: 8),
-            ...topProducts.take(10).map((p) {
-              final m = Map<String, dynamic>.from(p as Map);
-              final prodTitle = tx(m['product_name']?.toString() ?? '—');
-              final qtySub = _tp('acc_qty_label', {'qty': '${m['qty_sold'] ?? 0}'});
-              final grossProfit = formatIqd(m['gross_profit'] as num?, lang: _lang);
-
-              if (compactList) {
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          prodTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          qtySub,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: surfaces.textSecondary),
-                        ),
-                        const SizedBox(height: 6),
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: Text(
-                            grossProfit,
-                            style: const TextStyle(fontWeight: FontWeight.w900),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-
-              return ListTile(
-                dense: true,
-                title: Text(prodTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(qtySub, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: Text(grossProfit),
-              );
-            }),
+            if (topProducts.isEmpty)
+              Text(_t('acc_no_chart_data'), style: TextStyle(color: surfaces.textSecondary, fontWeight: FontWeight.w600))
+            else if (compactList)
+              ...topProducts.take(10).map((p) => _dashboardProductCompactRow(Map<String, dynamic>.from(p as Map), surfaces))
+            else
+              _accPanelTable(
+                rows: [
+                  for (final p in topProducts.take(10))
+                    _dashboardProductPanelRow(Map<String, dynamic>.from(p as Map)),
+                ],
+              ),
             if (series.isNotEmpty) ...[
               const SizedBox(height: 16),
-              Text(_t('acc_revenue_trend'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+              Text(_t('acc_revenue_trend'), style: _sectionTitleStyle()),
               const SizedBox(height: 8),
               SizedBox(
                 height: 160,
@@ -542,8 +439,10 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
                   controller: _shopSearchCtrl,
                   decoration: InputDecoration(
                     hintText: _t('acc_search_shop'),
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: IconButton(onPressed: _loadAll, icon: const Icon(Icons.check)),
+                    filled: true,
+                    fillColor: surfaces.mutedFill,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: surfaces.hairline)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: surfaces.hairline)),
                   ),
                   onSubmitted: (_) => _loadAll(),
                 ),
@@ -559,110 +458,25 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
                   ),
                 ),
               )
-            else
+            else if (compact)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(padH, 0, padH, 24),
                 sliver: SliverList.separated(
                   itemCount: _shops.length,
-                  separatorBuilder: (_, _) => Divider(height: compact ? 8 : 1),
-                  itemBuilder: (_, i) {
-                    final m = Map<String, dynamic>.from(_shops[i] as Map);
-                    Future<void> openShop() async {
-                      final id = m['id'] as int?;
-                      if (id == null) return;
-                      final detail = await widget.api.getAccountingShop(id, period: _period);
-                      if (!mounted) return;
-                      _showShopDetail(detail);
-                    }
-
-                    final shopTitle = _localizedStoreName(m);
-                    final metaText = _tp('acc_shop_list_meta', {
-                      'rate': '${m['commission_rate'] ?? '—'}',
-                      'orders': '${m['total_orders'] ?? 0}',
-                      'completed': '${m['completed_orders'] ?? 0}',
-                      'sales': formatIqd(m['total_sales'] as num?, lang: _lang),
-                      'profit': formatIqd(m['gross_profit'] as num?, lang: _lang),
-                    });
-                    final adminEarn = formatIqd(m['admin_earnings'] as num?, lang: _lang);
-                    final sellerEarn = formatIqd(m['seller_earnings'] as num?, lang: _lang);
-
-                    if (compact) {
-                      return Card(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: openShop,
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text(
-                                  shopTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontWeight: FontWeight.w800),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  metaText,
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 12, color: surfaces.textSecondary),
-                                ),
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 12,
-                                  runSpacing: 6,
-                                  alignment: WrapAlignment.spaceBetween,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(_t('acc_admin_owed'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
-                                        Text(
-                                          adminEarn,
-                                          style: const TextStyle(fontWeight: FontWeight.w900, color: RegaColors.forestGreen),
-                                        ),
-                                      ],
-                                    ),
-                                    Text(
-                                      sellerEarn,
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: RegaColors.goldDark),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-
-                    return ListTile(
-                      title: Text(shopTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text(metaText, maxLines: 3, overflow: TextOverflow.ellipsis),
-                      isThreeLine: true,
-                      trailing: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            adminEarn,
-                            style: const TextStyle(fontWeight: FontWeight.w900, color: RegaColors.forestGreen),
-                          ),
-                          Text(_t('acc_admin_owed'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
-                          Text(
-                            sellerEarn,
-                            style: const TextStyle(fontSize: 12, color: RegaColors.goldDark),
-                          ),
-                        ],
-                      ),
-                      onTap: openShop,
-                    );
-                  },
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) => _shopListCompactCard(Map<String, dynamic>.from(_shops[i] as Map), surfaces),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(padH, 0, padH, 24),
+                sliver: SliverToBoxAdapter(
+                  child: _accPanelTable(
+                    rows: [
+                      for (final raw in _shops)
+                        _shopListPanelRow(Map<String, dynamic>.from(raw as Map)),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -695,8 +509,6 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
           padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.paddingOf(ctx).bottom),
           children: [
             Text(_localizedStoreName(shop), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 4),
-            Text(_t('acc_shop_detail_hint'), style: TextStyle(color: RC.fg(Colors.grey.shade600), fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
@@ -823,18 +635,25 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
   }
 
   Widget _chip(String label, String value) {
+    final surfaces = AdminSurfaces.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: RegaColors.orangeSoft,
+        color: surfaces.chipFill,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: RegaColors.orangeBorder),
+        border: Border.all(color: surfaces.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11, color: RegaColors.lightMuted)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w900)),
+          Text(
+            label,
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: surfaces.textTertiary),
+          ),
+          Text(
+            value,
+            style: TextStyle(fontWeight: FontWeight.w900, color: surfaces.textPrimary),
+          ),
         ],
       ),
     );
@@ -861,7 +680,14 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
                       width: compact ? availW : 220,
                       child: TextField(
                         controller: _orderSearchCtrl,
-                        decoration: InputDecoration(hintText: _t('acc_order_search_hint'), isDense: true),
+                        decoration: InputDecoration(
+                          hintText: _t('acc_order_search_hint'),
+                          isDense: true,
+                          filled: true,
+                          fillColor: surfaces.mutedFill,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: surfaces.hairline)),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: surfaces.hairline)),
+                        ),
                         onSubmitted: (_) => _loadAll(),
                       ),
                     ),
@@ -894,7 +720,16 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
                         },
                       ),
                     ),
-                    ElevatedButton(onPressed: _loadAll, child: Text(_t('acc_filter'))),
+                    OutlinedButton(
+                      onPressed: _loadAll,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: surfaces.textPrimary,
+                        side: BorderSide(color: surfaces.hairline),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      child: Text(_t('acc_filter'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ),
                   ],
                 ),
               ),
@@ -909,81 +744,25 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
                   ),
                 ),
               )
-            else
+            else if (compact)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(padH, 0, padH, 24),
                 sliver: SliverList.separated(
                   itemCount: _orders.length,
-                  separatorBuilder: (_, _) => Divider(height: compact ? 8 : 1),
-                  itemBuilder: (_, i) {
-                    final m = Map<String, dynamic>.from(_orders[i] as Map);
-                    final status = AppStrings.statusLabel('${m['order_status'] ?? ''}', _lang);
-                    Future<void> openOrder() async {
-                      final id = m['id'] as int?;
-                      if (id == null) return;
-                      final detail = await widget.api.getAccountingOrder(id);
-                      if (!mounted) return;
-                      _showOrderDetail(detail);
-                    }
-
-                    final orderTitle = tx('${m['order_number']} · ${m['shop_name'] ?? ''}');
-                    final orderSub = _tp('acc_order_row_meta', {
-                      'status': status,
-                      'sales': formatIqd(m['total_sales'] as num?, lang: _lang),
-                      'profit': formatIqd(m['gross_profit'] as num?, lang: _lang),
-                      'pct': '${m['admin_commission'] ?? ''}',
-                    });
-                    final adminEarnings = formatIqd(m['admin_earnings'] as num?, lang: _lang);
-
-                    if (compact) {
-                      return Card(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: openOrder,
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text(
-                                  orderTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontWeight: FontWeight.w800),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  orderSub,
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 12, color: surfaces.textSecondary),
-                                ),
-                                const SizedBox(height: 8),
-                                Align(
-                                  alignment: AlignmentDirectional.centerEnd,
-                                  child: Text(
-                                    adminEarnings,
-                                    style: const TextStyle(fontWeight: FontWeight.w900, color: RegaColors.forestGreen),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-
-                    return ListTile(
-                      title: Text(orderTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(orderSub, maxLines: 3, overflow: TextOverflow.ellipsis),
-                      isThreeLine: true,
-                      trailing: Text(
-                        adminEarnings,
-                        style: const TextStyle(fontWeight: FontWeight.w900, color: RegaColors.forestGreen),
-                      ),
-                      onTap: openOrder,
-                    );
-                  },
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) => _orderListCompactCard(Map<String, dynamic>.from(_orders[i] as Map), surfaces),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(padH, 0, padH, 24),
+                sliver: SliverToBoxAdapter(
+                  child: _accPanelTable(
+                    rows: [
+                      for (final raw in _orders)
+                        _orderListPanelRow(Map<String, dynamic>.from(raw as Map)),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -1042,17 +821,17 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
             }),
             const SizedBox(height: 12),
             if (order['order_status'] == 'delivered')
-              ElevatedButton.icon(
+              ElevatedButton(
                 onPressed: () async {
                   final id = order['id'] as int?;
                   if (id == null) return;
                   await widget.api.refundAccountingOrder(id, full: true, reason: _t('acc_full_refund'));
+                  if (!mounted) return;
                   if (ctx.mounted) Navigator.pop(ctx);
                   _loadAll();
                 },
-                icon: const Icon(Icons.undo_rounded),
-                label: Text(_t('acc_full_refund')),
                 style: ElevatedButton.styleFrom(backgroundColor: RegaColors.crimson, foregroundColor: RC.fg(Colors.white)),
+                child: Text(_t('acc_full_refund')),
               ),
           ],
         ),
@@ -1107,9 +886,14 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
         child: ListView(
           padding: EdgeInsets.all(AdminBreakpoints.pagePadH(context)),
           children: [
-            Text(_t('acc_settings_title'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 8),
-            Text(_t('acc_settings_help'), style: const TextStyle(color: RegaColors.lightMuted)),
+            Text(
+              _t('acc_settings_title'),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: AdminSurfaces.of(context).textPrimary,
+              ),
+            ),
             const SizedBox(height: 16),
             DropdownButtonFormField<int?>(
               key: ValueKey('commission-store-${_settingsStoreId ?? 'global'}'),
@@ -1162,9 +946,9 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: RegaColors.orangeSoft,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: RegaColors.orangeBorder),
+                color: AdminSurfaces.of(context).chipFill,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AdminSurfaces.of(context).hairline),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1230,24 +1014,23 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
               child: Text(_t('save')),
             ),
             const SizedBox(height: 24),
-            Text(_t('acc_history_title'), style: const TextStyle(fontWeight: FontWeight.w900)),
-            ...history.map((h) {
-              final m = Map<String, dynamic>.from(h as Map);
-              final changer = m['changer'] is Map ? (m['changer'] as Map)['name'] : null;
-              final storeMap = m['store'] is Map ? Map<String, dynamic>.from(m['store'] as Map) : null;
-              final scope = storeMap != null ? _localizedStoreName(storeMap) : _t('acc_global_scope');
-              final note = (m['note']?.toString() ?? '').trim();
-              final noteDisplay = _localizeHistoryNote(note);
-              return ListTile(
-                dense: true,
-                title: Text('${m['commission_percentage']}% — $scope', maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text(
-                  '$noteDisplay · ${changer ?? _t('acc_system')} · ${m['created_at'] ?? ''}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              );
-            }),
+            Text(
+              _t('acc_history_title'),
+              style: TextStyle(fontWeight: FontWeight.w900, color: AdminSurfaces.of(context).textPrimary),
+            ),
+            const SizedBox(height: 8),
+            if (history.isEmpty)
+              Text(
+                _t('acc_no_chart_data'),
+                style: TextStyle(color: AdminSurfaces.of(context).textSecondary, fontWeight: FontWeight.w600),
+              )
+            else
+              _accPanelTable(
+                rows: [
+                  for (final h in history)
+                    _settingsHistoryPanelRow(Map<String, dynamic>.from(h as Map)),
+                ],
+              ),
           ],
         ),
       ),
@@ -1350,112 +1133,132 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
     };
     final series = (_dash['series'] as List?) ?? const [];
     final byShop = (_dash['profit_by_shop'] as List?) ?? const [];
-    final reportCards = <Widget>[
-      StatKpiCard(
+    final reportTiles = <Widget>[
+      _accKpiTile(
         title: _t('acc_kpi_revenue'),
         value: formatIqd(_report['total_revenue'] as num?, lang: _lang),
         icon: Icons.payments,
-        accentColor: RegaColors.orange,
+        iconBg: RC.bg(const Color(0xFFFFEDD5)),
+        iconColor: RC.fg(const Color(0xFFEA580C)),
       ),
-      StatKpiCard(
+      _accKpiTile(
         title: _t('acc_chip_cost'),
         value: formatIqd(_report['total_costs'] as num?, lang: _lang),
         icon: Icons.inventory,
-        accentColor: RegaColors.purple,
+        iconBg: RC.bg(const Color(0xFFF3E8FF)),
+        iconColor: RC.fg(const Color(0xFF9333EA)),
       ),
-      StatKpiCard(
+      _accKpiTile(
         title: _t('acc_kpi_gross_profit'),
         value: formatIqd(_report['gross_profit'] as num?, lang: _lang),
         icon: Icons.trending_up,
-        accentColor: RegaColors.emerald,
+        iconBg: RC.bg(const Color(0xFFDCFCE7)),
+        iconColor: RC.fg(const Color(0xFF16A34A)),
       ),
-      StatKpiCard(
+      _accKpiTile(
         title: _t('acc_kpi_admin_profit'),
         value: formatIqd(_report['admin_earnings'] as num?, lang: _lang),
         icon: Icons.account_balance,
-        accentColor: RegaColors.forestGreen,
+        iconBg: RC.bg(const Color(0xFFECFDF5)),
+        iconColor: RC.fg(RegaColors.forestGreen),
       ),
-      StatKpiCard(
+      _accKpiTile(
         title: _t('acc_kpi_seller_profit'),
         value: formatIqd(_report['seller_earnings'] as num?, lang: _lang),
         icon: Icons.store,
-        accentColor: RegaColors.goldDark,
+        iconBg: RC.bg(const Color(0xFFFFEDD5)),
+        iconColor: RC.fg(RegaColors.goldDark),
       ),
-      StatKpiCard(
+      _accKpiTile(
         title: _t('acc_kpi_orders_short'),
         value: '${_report['total_orders'] ?? 0}',
         icon: Icons.receipt,
-        accentColor: RegaColors.blue,
+        iconBg: RC.bg(const Color(0xFFEFF6FF)),
+        iconColor: RC.fg(const Color(0xFF2563EB)),
       ),
     ];
 
     return ListView(
       padding: EdgeInsets.all(AdminBreakpoints.pagePadH(context)),
       children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Text(
-              _tp('acc_report_title', {'period': periodLabel}),
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: surfaces.textPrimary,
-              ),
-            ),
-            Wrap(
+        LayoutBuilder(
+          builder: (context, c) {
+            final stack = c.maxWidth < 520;
+            final exportRow = Wrap(
               spacing: 8,
               runSpacing: 8,
+              alignment: stack ? WrapAlignment.start : WrapAlignment.end,
               children: [
-                FilledButton.icon(
+                FilledButton(
                   onPressed: _exportingCsv ? null : _downloadReportCsv,
                   style: FilledButton.styleFrom(
                     backgroundColor: RegaColors.orange,
                     foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
-                  icon: _exportingCsv
+                  child: _exportingCsv
                       ? const SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                         )
-                      : const Icon(Icons.download_rounded, size: 18),
-                  label: Text(_t('acc_download_csv')),
+                      : Text(_t('acc_download_csv'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                 ),
-                OutlinedButton.icon(
+                OutlinedButton(
                   onPressed: _exportingPng ? null : _downloadReportDiagram,
-                  icon: _exportingPng
-                      ? const SizedBox(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: surfaces.textPrimary,
+                    side: BorderSide(color: surfaces.hairline),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: _exportingPng
+                      ? SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: surfaces.textSecondary),
                         )
-                      : const Icon(Icons.image_outlined, size: 18),
-                  label: Text(_t('acc_download_diagram')),
+                      : Text(_t('acc_download_diagram'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                 ),
               ],
-            ),
-          ],
+            );
+            final title = Text(
+              _tp('acc_report_title', {'period': periodLabel}),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: surfaces.textPrimary),
+            );
+            if (stack) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  title,
+                  const SizedBox(height: 10),
+                  exportRow,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: title),
+                exportRow,
+              ],
+            );
+          },
         ),
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, c) {
-            final phone = c.maxWidth < 560;
-            final cols = c.maxWidth >= 960 ? 3 : 2;
-            return GridView.builder(
-              itemCount: reportCards.length,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                crossAxisSpacing: phone ? 8 : 10,
-                mainAxisSpacing: phone ? 8 : 10,
-                mainAxisExtent: phone ? 80 : 158,
-              ),
-              itemBuilder: (_, idx) => reportCards[idx],
+            final gap = adminKpiGap(c.maxWidth);
+            final cols = adminKpiCols(c.maxWidth);
+            final cardWidth = AdminBreakpoints.cardWidth(c.maxWidth, cols, gap);
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final tile in reportTiles)
+                  SizedBox(width: cardWidth, child: tile),
+              ],
             );
           },
         ),
@@ -1625,7 +1428,7 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
                       getTitlesWidget: (value, meta) {
                         if (value <= 0 || value == meta.max) return const SizedBox.shrink();
                         final short = value >= 1000 ? '${(value / 1000).toStringAsFixed(0)}k' : value.toStringAsFixed(0);
-                        return Text(short, style: TextStyle(fontSize: 10, color: surfaces.textTertiary));
+                        return _chartAxisLabel(short);
                       },
                     ),
                   ),
@@ -1638,7 +1441,7 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
                         if (i < 0 || i >= labels.length) return const SizedBox.shrink();
                         return Padding(
                           padding: const EdgeInsets.only(top: 6),
-                          child: Text(labels[i], style: TextStyle(fontSize: 10, color: surfaces.textTertiary)),
+                          child: _chartAxisLabel(labels[i]),
                         );
                       },
                     ),
@@ -1690,7 +1493,10 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
       children: [
         Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 6),
-        Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: surfaces.textSecondary)),
+        Text(
+          tx(label),
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, height: 1.2, color: surfaces.textSecondary),
+        ),
       ],
     );
   }
@@ -1812,25 +1618,32 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 40,
+                reservedSize: 46,
                 getTitlesWidget: (value, meta) {
                   if (value <= 0 || value == meta.max) return const SizedBox.shrink();
                   final short = value >= 1000 ? '${(value / 1000).toStringAsFixed(0)}k' : value.toStringAsFixed(0);
-                  return Text(short, style: TextStyle(fontSize: 10, color: surfaces.textTertiary));
+                  return _chartAxisLabel(short);
                 },
               ),
             ),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
+                reservedSize: 32,
                 getTitlesWidget: (value, meta) {
                   final i = value.toInt();
                   if (i < 0 || i >= top.length) return const SizedBox.shrink();
                   final name = _localizedStoreName(top[i]);
-                  final short = name.length > 8 ? '${name.substring(0, 8)}…' : name;
+                  final short = name.length > 10 ? '${name.substring(0, 10)}…' : name;
                   return Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(short, style: TextStyle(fontSize: 9, color: surfaces.textTertiary)),
+                    child: Text(
+                      short,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: surfaces.textTertiary),
+                    ),
                   );
                 },
               ),
@@ -1854,39 +1667,509 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
 
   Widget _buildTransactions() {
     final padH = AdminBreakpoints.pagePadH(context);
+    final surfaces = AdminSurfaces.of(context);
     if (_transactions.isEmpty) {
       return Center(
         child: Padding(
           padding: EdgeInsets.all(padH),
-          child: Text(_t('acc_no_refund_tx'), textAlign: TextAlign.center),
+          child: Text(
+            _t('acc_no_refund_tx'),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontWeight: FontWeight.w700, color: surfaces.textSecondary),
+          ),
         ),
       );
     }
-    return ListView.separated(
-      padding: EdgeInsets.all(padH),
-      itemCount: _transactions.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (_, i) {
-        final m = Map<String, dynamic>.from(_transactions[i] as Map);
-        final order = m['order'] is Map ? Map<String, dynamic>.from(m['order'] as Map) : <String, dynamic>{};
-        final title = order['order_number']?.toString() ??
-            _tp('acc_order_number_fallback', {'id': '${m['order_id'] ?? ''}'});
-        return ListTile(
-          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            _tp('acc_refund_row_meta', {
-              'sales': formatIqd(m['refunded_sales'] as num?, lang: _lang),
-              'admin': formatIqd(m['refunded_admin_share'] as num?, lang: _lang),
-              'reason': '${m['reason'] ?? ''}',
-              'date': '${m['created_at'] ?? ''}',
-            }),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
+    final headerStyle = TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: surfaces.textSecondary);
+    return ListView(
+      padding: EdgeInsets.fromLTRB(padH, 14, padH, 24),
+      children: [
+        Container(
+          decoration: surfaces.cardDecoration(),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                decoration: BoxDecoration(
+                  color: surfaces.mutedFill,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                  border: Border(bottom: BorderSide(color: surfaces.hairline)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(_t('acc_tab_transactions'), style: headerStyle)),
+                    SizedBox(
+                      width: 88,
+                      child: Text(_t('acc_chip_admin'), textAlign: TextAlign.end, style: headerStyle),
+                    ),
+                  ],
+                ),
+              ),
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _transactions.length,
+                separatorBuilder: (_, _) => Divider(height: 1, color: surfaces.hairline),
+                itemBuilder: (_, i) {
+                  final m = Map<String, dynamic>.from(_transactions[i] as Map);
+                  final order = m['order'] is Map ? Map<String, dynamic>.from(m['order'] as Map) : <String, dynamic>{};
+                  final title = order['order_number']?.toString() ??
+                      _tp('acc_order_number_fallback', {'id': '${m['order_id'] ?? ''}'});
+                  final adminShare = formatIqd(m['refunded_admin_share'] as num?, lang: _lang);
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontWeight: FontWeight.w900, color: surfaces.textPrimary),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _tp('acc_refund_row_meta', {
+                                  'sales': formatIqd(m['refunded_sales'] as num?, lang: _lang),
+                                  'admin': adminShare,
+                                  'reason': '${m['reason'] ?? ''}',
+                                  'date': '${m['created_at'] ?? ''}',
+                                }),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: surfaces.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          adminShare,
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: RegaColors.forestGreen),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
-          isThreeLine: true,
-          leading: const Icon(Icons.undo_rounded, color: RegaColors.crimson),
-        );
-      },
+        ),
+      ],
+    );
+  }
+
+  TextStyle _sectionTitleStyle() {
+    final surfaces = AdminSurfaces.of(context);
+    return TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: surfaces.textPrimary);
+  }
+
+  Widget _chartAxisLabel(String text, {double fontSize = 10}) {
+    final surfaces = AdminSurfaces.of(context);
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600, color: surfaces.textTertiary),
+      ),
+    );
+  }
+
+  Widget _accPanelTable({required List<Widget> rows}) {
+    final surfaces = AdminSurfaces.of(context);
+    return Container(
+      decoration: surfaces.cardDecoration(),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: surfaces.hairline),
+            rows[i],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _accPanelRow({
+    required String title,
+    String? subtitle,
+    required String trailing,
+    Color? trailingColor,
+    VoidCallback? onTap,
+  }) {
+    final surfaces = AdminSurfaces.of(context);
+    final body = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w800, color: surfaces.textPrimary),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: surfaces.textSecondary),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(
+              tx(trailing),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: trailingColor ?? surfaces.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (onTap == null) return body;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(onTap: onTap, child: body),
+    );
+  }
+
+  Widget _settingsHistoryPanelRow(Map<String, dynamic> m) {
+    final storeMap = m['store'] is Map ? Map<String, dynamic>.from(m['store'] as Map) : null;
+    final scope = storeMap != null ? _localizedStoreName(storeMap) : _t('acc_global_scope');
+    final changer = m['changer'] is Map ? (m['changer'] as Map)['name'] : null;
+    final note = _localizeHistoryNote((m['note']?.toString() ?? '').trim());
+    return _accPanelRow(
+      title: '${m['commission_percentage']}% — $scope',
+      subtitle: '$note · ${changer ?? _t('acc_system')} · ${m['created_at'] ?? ''}',
+      trailing: '${m['commission_percentage']}%',
+    );
+  }
+
+  Widget _shopListPanelRow(Map<String, dynamic> m) {
+    final metaText = _tp('acc_shop_list_meta', {
+      'rate': '${m['commission_rate'] ?? '—'}',
+      'orders': '${m['total_orders'] ?? 0}',
+      'completed': '${m['completed_orders'] ?? 0}',
+      'sales': formatIqd(m['total_sales'] as num?, lang: _lang),
+      'profit': formatIqd(m['gross_profit'] as num?, lang: _lang),
+    });
+    final adminEarn = formatIqd(m['admin_earnings'] as num?, lang: _lang);
+    final sellerEarn = formatIqd(m['seller_earnings'] as num?, lang: _lang);
+    return _accPanelRow(
+      title: _localizedStoreName(m),
+      subtitle: '$metaText · ${_t('acc_admin_owed')}: $adminEarn · $sellerEarn',
+      trailing: adminEarn,
+      trailingColor: RegaColors.forestGreen,
+      onTap: () => _openShopFromMap(m),
+    );
+  }
+
+  Widget _shopListCompactCard(Map<String, dynamic> m, AdminSurfaces surfaces) {
+    final shopTitle = _localizedStoreName(m);
+    final metaText = _tp('acc_shop_list_meta', {
+      'rate': '${m['commission_rate'] ?? '—'}',
+      'orders': '${m['total_orders'] ?? 0}',
+      'completed': '${m['completed_orders'] ?? 0}',
+      'sales': formatIqd(m['total_sales'] as num?, lang: _lang),
+      'profit': formatIqd(m['gross_profit'] as num?, lang: _lang),
+    });
+    final adminEarn = formatIqd(m['admin_earnings'] as num?, lang: _lang);
+    final sellerEarn = formatIqd(m['seller_earnings'] as num?, lang: _lang);
+    return Material(
+      color: surfaces.card,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _openShopFromMap(m),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: surfaces.hairline),
+          ),
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(shopTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text(metaText, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: surfaces.textSecondary)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_t('acc_admin_owed'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(adminEarn, style: const TextStyle(fontWeight: FontWeight.w900, color: RegaColors.forestGreen)),
+                      ),
+                    ],
+                  ),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(sellerEarn, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: RegaColors.goldDark)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openOrderFromMap(Map<String, dynamic> m) async {
+    final id = m['id'] as int?;
+    if (id == null) return;
+    final detail = await widget.api.getAccountingOrder(id);
+    if (!mounted) return;
+    _showOrderDetail(detail);
+  }
+
+  Widget _orderListPanelRow(Map<String, dynamic> m) {
+    final status = AppStrings.statusLabel('${m['order_status'] ?? ''}', _lang);
+    final orderTitle = '${m['order_number']} · ${m['shop_name'] ?? ''}';
+    final orderSub = _tp('acc_order_row_meta', {
+      'status': status,
+      'sales': formatIqd(m['total_sales'] as num?, lang: _lang),
+      'profit': formatIqd(m['gross_profit'] as num?, lang: _lang),
+      'pct': '${m['admin_commission'] ?? ''}',
+    });
+    return _accPanelRow(
+      title: tx(orderTitle),
+      subtitle: orderSub,
+      trailing: formatIqd(m['admin_earnings'] as num?, lang: _lang),
+      trailingColor: RegaColors.forestGreen,
+      onTap: () => _openOrderFromMap(m),
+    );
+  }
+
+  Widget _orderListCompactCard(Map<String, dynamic> m, AdminSurfaces surfaces) {
+    final status = AppStrings.statusLabel('${m['order_status'] ?? ''}', _lang);
+    final orderTitle = tx('${m['order_number']} · ${m['shop_name'] ?? ''}');
+    final orderSub = _tp('acc_order_row_meta', {
+      'status': status,
+      'sales': formatIqd(m['total_sales'] as num?, lang: _lang),
+      'profit': formatIqd(m['gross_profit'] as num?, lang: _lang),
+      'pct': '${m['admin_commission'] ?? ''}',
+    });
+    final adminEarnings = formatIqd(m['admin_earnings'] as num?, lang: _lang);
+    return Material(
+      color: surfaces.card,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _openOrderFromMap(m),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: surfaces.hairline),
+          ),
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(orderTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text(orderSub, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: surfaces.textSecondary)),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(adminEarnings, style: const TextStyle(fontWeight: FontWeight.w900, color: RegaColors.forestGreen)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openShopFromMap(Map<String, dynamic> m) async {
+    final id = m['id'] as int?;
+    if (id == null) return;
+    final detail = await widget.api.getAccountingShop(id, period: _period);
+    if (!mounted) return;
+    _showShopDetail(detail);
+  }
+
+  Widget _dashboardShopPanelRow(Map<String, dynamic> m) {
+    final salesSub = _tp('acc_sales_label', {
+      'amount': formatIqd(m['sales'] as num?, lang: _lang),
+    });
+    return _accPanelRow(
+      title: _localizedStoreName(m),
+      subtitle: salesSub,
+      trailing: formatIqd(m['admin_earnings'] as num?, lang: _lang),
+      trailingColor: RegaColors.forestGreen,
+      onTap: () => _openShopFromMap(m),
+    );
+  }
+
+  Widget _dashboardShopCompactRow(Map<String, dynamic> m, AdminSurfaces surfaces) {
+    final storeTitle = _localizedStoreName(m);
+    final salesSub = _tp('acc_sales_label', {
+      'amount': formatIqd(m['sales'] as num?, lang: _lang),
+    });
+    final adminEarn = formatIqd(m['admin_earnings'] as num?, lang: _lang);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: surfaces.card,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _openShopFromMap(m),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: surfaces.hairline),
+            ),
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(storeTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(salesSub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: surfaces.textSecondary)),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(adminEarn, style: const TextStyle(fontWeight: FontWeight.w900, color: RegaColors.forestGreen)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dashboardProductPanelRow(Map<String, dynamic> m) {
+    final prodTitle = m['product_name']?.toString() ?? '—';
+    final qtySub = _tp('acc_qty_label', {'qty': '${m['qty_sold'] ?? 0}'});
+    return _accPanelRow(
+      title: prodTitle,
+      subtitle: qtySub,
+      trailing: formatIqd(m['gross_profit'] as num?, lang: _lang),
+    );
+  }
+
+  Widget _dashboardProductCompactRow(Map<String, dynamic> m, AdminSurfaces surfaces) {
+    final prodTitle = tx(m['product_name']?.toString() ?? '—');
+    final qtySub = _tp('acc_qty_label', {'qty': '${m['qty_sold'] ?? 0}'});
+    final grossProfit = formatIqd(m['gross_profit'] as num?, lang: _lang);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        decoration: BoxDecoration(
+          color: surfaces.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: surfaces.hairline),
+        ),
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(prodTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(qtySub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: surfaces.textSecondary)),
+            const SizedBox(height: 6),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(grossProfit, style: const TextStyle(fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _periodPill(String id, String label) {
+    final surfaces = AdminSurfaces.of(context);
+    final selected = _period == id;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: _loading
+            ? null
+            : () {
+                setState(() => _period = id);
+                _loadAll();
+              },
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? RegaColors.orangeSoft : surfaces.chipFill,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: selected ? RegaColors.orangeBorder : surfaces.hairline),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: selected ? RegaColors.orange : surfaces.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _accKpiTile({
+    required String title,
+    required String value,
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+    String? trend,
+  }) {
+    return AdminKpiTile(
+      title: title,
+      value: value,
+      icon: icon,
+      iconBg: iconBg,
+      iconColor: iconColor,
+      trend: trend,
     );
   }
 }

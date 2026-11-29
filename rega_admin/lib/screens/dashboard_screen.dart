@@ -20,8 +20,10 @@ class RecentOrderEntry {
   final String storeName;
   final String courierName;
   final String courierAvatar;
-  final String status; // 'on_the_way' | 'completed' | 'delivered' | 'pending' | 'preparing'
+  final String status;
   final String time;
+  final String amount;
+  final String date;
 
   RecentOrderEntry({
     required this.orderCode,
@@ -31,6 +33,8 @@ class RecentOrderEntry {
     required this.courierAvatar,
     required this.status,
     required this.time,
+    required this.amount,
+    required this.date,
   });
 }
 
@@ -59,21 +63,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _selectedDays = 'days_7';
   String _selectedOrderFilter = 'filter_all';
 
-  // Live KPI Metrics updated directly from PostgreSQL database
-  String _todayOrders = '٠';
-  String _activeCouriers = '٠';
+  // Live KPI Metrics from existing dashboard API
+  String _totalOrders = '٠';
   String _totalCustomers = '٠';
-  String _totalStores = '٠';
+  String _totalVendors = '٠';
+  String _totalDrivers = '٠';
+  String _totalRevenue = '٠';
 
-  // Live Stacked Chart Data (Completed, Pending, OnTheWay) from PostgreSQL
   List<({String date, double completed, double pending, double onTheWay})> _chartData = [];
 
-  // Active Couriers on the Map (Kalar / Kurdistan coordinates) from Fleet Radar
   List<LatLng> _courierPositions = [];
-  // Real Kalar city center (Mapbox geocode) — old 34.6865 was north near سید خلیل
   final LatLng _centerLocus = const LatLng(34.6295, 45.3159);
 
-  // Live Recent Orders from real backend
   List<RecentOrderEntry> _recentOrders = [];
 
   static String _toDigits(dynamic input) {
@@ -155,9 +156,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               color: const Color(0xFF16A34A),
               shape: BoxShape.circle,
               border: Border.all(color: Colors.white, width: 2.2),
-              boxShadow: const [
-                BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2)),
-              ],
             ),
             child: const Icon(
               Icons.two_wheeler_rounded,
@@ -175,18 +173,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() => _isLoading = true);
     }
     try {
-      final res = await widget.api.getDashboard(days: 7);
+      final days = _selectedDays == 'days_14'
+          ? 14
+          : (_selectedDays == 'days_30' ? 30 : 7);
+      final res = await widget.api.getDashboard(days: days);
       final data = res['data'] as Map<String, dynamic>? ?? res;
       final kpis = data['kpis'] as Map<String, dynamic>? ?? {};
 
-      // 1. Real KPIs from PostgreSQL database
-      final todayCount = (kpis['today_orders'] as num?)?.toInt() ?? 0;
       final totalOrdersCount = (kpis['total_orders'] as num?)?.toInt() ?? 0;
-      final onlineDriversCount = (kpis['online_drivers'] as num?)?.toInt() ?? (kpis['total_drivers'] as num?)?.toInt() ?? 0;
       final totalCustomersCount = (kpis['total_customers'] as num?)?.toInt() ?? 0;
-      final totalStoresCount = (kpis['total_stores'] as num?)?.toInt() ?? (kpis['online_stores'] as num?)?.toInt() ?? 0;
+      final totalStoresCount =
+          (kpis['total_stores'] as num?)?.toInt() ?? (kpis['online_stores'] as num?)?.toInt() ?? 0;
+      final totalDriversCount =
+          (kpis['total_drivers'] as num?)?.toInt() ?? (kpis['online_drivers'] as num?)?.toInt() ?? 0;
+      final totalGmv = (kpis['total_gmv'] as num?)?.toDouble() ?? 0.0;
 
-      // 2. Real daily order-status chart (zeros when empty — no demo padding)
       final revChart = data['revenue_chart'] as List<dynamic>? ?? [];
       final List<({String date, double completed, double pending, double onTheWay})> mappedChart = [];
       if (revChart.isNotEmpty) {
@@ -202,7 +203,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         }
       }
 
-      // 3. Real Recent Orders from Customer / Vendor / Delivery apps
       final rawOrders = data['recent_orders'] as List<dynamic>? ?? [];
       final List<RecentOrderEntry> mappedOrders = [];
       for (final ro in rawOrders) {
@@ -211,18 +211,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final store = m['store'] as Map<String, dynamic>? ?? {};
         final driver = m['driver'] as Map<String, dynamic>? ?? {};
         final orderNum = m['order_number']?.toString() ?? '#RA-${m['id']}';
-        final custName = cust['name']?.toString() ?? m['customer_name']?.toString() ?? AppStrings.tr('customer_fallback', widget.lang);
-        final storeName = store['name_ku']?.toString() ?? store['name_en']?.toString() ?? AppStrings.tr('store_fallback', widget.lang);
-        final driverName = driver['name']?.toString() ?? AppStrings.tr('waiting_driver', widget.lang);
+        final custName = cust['name']?.toString() ??
+            m['customer_name']?.toString() ??
+            AppStrings.tr('customer_fallback', widget.lang);
+        final storeName = store['name_ku']?.toString() ??
+            store['name_en']?.toString() ??
+            AppStrings.tr('store_fallback', widget.lang);
+        final driverName =
+            driver['name']?.toString() ?? AppStrings.tr('waiting_driver', widget.lang);
         final st = m['status']?.toString() ?? 'pending';
         final createdAt = m['created_at']?.toString() ?? '';
-        String timeStr = 'ئێستا';
+        String timeStr = '—';
+        String dateStr = '—';
         if (createdAt.isNotEmpty) {
           try {
-            final dt = DateTime.parse(createdAt);
+            final dt = DateTime.parse(createdAt).toLocal();
             timeStr = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+            dateStr =
+                '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
           } catch (_) {}
         }
+        final amountRaw = (m['total_amount'] as num?)?.toDouble() ?? 0.0;
 
         mappedOrders.add(
           RecentOrderEntry(
@@ -230,15 +239,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
             customerName: custName,
             storeName: storeName,
             courierName: driverName,
-            courierAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=80&q=80',
+            courierAvatar: '',
             status: st,
             time: _toDigits(timeStr),
+            amount: formatIqd(amountRaw, lang: widget.lang),
+            date: _toDigits(dateStr),
           ),
         );
       }
 
-      // 4. Real Driver Positions from Fleet Radar
-      final rawRadarDrivers = data['radar_drivers'] as List<dynamic>? ?? [];
+      final rawRadarDrivers = data['radar_drivers'] as List<dynamic>? ??
+          (data['fleet_radar'] as Map?)?['drivers'] as List<dynamic>? ??
+          [];
       final List<LatLng> mappedPositions = [];
       for (final rd in rawRadarDrivers) {
         final m = rd as Map<String, dynamic>;
@@ -251,11 +263,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       if (!mounted) return;
       setState(() {
-        final displayOrders = todayCount > 0 ? todayCount : (totalOrdersCount > 0 ? totalOrdersCount : 0);
-        _todayOrders = _toDigits(displayOrders);
-        _activeCouriers = _toDigits(onlineDriversCount > 0 ? onlineDriversCount : 0);
-        _totalCustomers = _toDigits(totalCustomersCount > 0 ? totalCustomersCount : 0);
-        _totalStores = _toDigits(totalStoresCount > 0 ? totalStoresCount : 0);
+        _totalOrders = _toDigits(formatNumber(totalOrdersCount));
+        _totalCustomers = _toDigits(formatNumber(totalCustomersCount));
+        _totalVendors = _toDigits(formatNumber(totalStoresCount));
+        _totalDrivers = _toDigits(formatNumber(totalDriversCount));
+        _totalRevenue = formatIqd(totalGmv, lang: widget.lang);
         if (mappedChart.isNotEmpty) _chartData = mappedChart;
         if (mappedOrders.isNotEmpty) _recentOrders = mappedOrders;
         if (mappedPositions.isNotEmpty) _courierPositions = mappedPositions;
@@ -282,24 +294,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Top Executive Header Area (Matching Screenshot)
               _buildTopHeader(),
               if (_isLoading)
-                Padding(
+                const Padding(
                   padding: EdgeInsets.symmetric(vertical: 4),
-                  child: LinearProgressIndicator(minHeight: 2, color: RC.bg(Color(0xFF113E2E)), backgroundColor: Colors.transparent),
+                  child: LinearProgressIndicator(
+                    minHeight: 2,
+                    color: Color(0xFF113E2E),
+                    backgroundColor: Colors.transparent,
+                  ),
                 ),
-              const SizedBox(height: 16),
-
-              // 2. 4 Top KPI Metric Cards with Trends
+              const SizedBox(height: 18),
               _buildKPICardsRow(),
-              const SizedBox(height: 20),
-
-              // 3. Middle Two-Column Grid: Left (Stacked Orders Chart) & Right (Live Couriers Map)
+              const SizedBox(height: 18),
               _buildMiddleCardsRow(),
-              const SizedBox(height: 20),
-
-              // 4. Bottom Card: Latest Orders Table with Filter Tabs
+              const SizedBox(height: 18),
               _buildLatestOrdersCard(),
             ],
           ),
@@ -309,42 +318,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // ============================================================================
-  // 1. TOP HEADER (Matching Screenshot Header with Profile, Bell Badge 5, Search)
+  // A. TOP HEADER
   // ============================================================================
   Widget _buildTopHeader() {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 820;
+        final phone = constraints.maxWidth < AdminBreakpoints.phone;
 
-        final title = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppStrings.tr('dashboard_title', widget.lang),
-              style: TextStyle(
-                fontSize: constraints.maxWidth < AdminBreakpoints.phone ? 18 : 22,
-                fontWeight: FontWeight.w900,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              AppStrings.tr('dashboard_subtitle', widget.lang),
-              style: TextStyle(
-                fontSize: 12.5,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? RC.bg(Color(0xFF94A3B8))
-                    : RC.bg(Color(0xFF6B7280)),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+        final title = Text(
+          AppStrings.tr('dashboard_title', widget.lang),
+          style: TextStyle(
+            fontSize: phone ? 18 : 22,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
         );
 
         final topActions = AdminTopBarRow(
           searchCtrl: _topSearchCtrl,
           hintText: AppStrings.tr('dashboard_search_hint', widget.lang),
           onSearchChanged: (_) => setState(() {}),
+          onGoToOrders: () => widget.onNavigateTab(1),
+          onGoToStores: () => widget.onNavigateTab(6),
+          onGoToDrivers: () => widget.onNavigateTab(3),
+          onGoToSettings: () => widget.onNavigateTab(10),
         );
 
         if (constraints.maxWidth < AdminBreakpoints.headerCompact) {
@@ -381,7 +380,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // ============================================================================
-  // 2. 4 TOP KPI METRIC SUMMARY CARDS WITH TRENDS
+  // B. STATISTICS
   // ============================================================================
   Widget _buildKPICardsRow() {
     return LayoutBuilder(
@@ -394,56 +393,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
           spacing: gap,
           runSpacing: gap,
           children: [
-            // Card 1: داواکاریی ئەمڕۆ (Rightmost)
             SizedBox(
               width: cardWidth,
-              child: _buildKPICard(
-                title: AppStrings.tr('dashboard_kpi_system_orders', widget.lang),
-                value: _todayOrders,
-                trend: AppStrings.tr('dashboard_kpi_system_orders_trend', widget.lang),
-                icon: Icons.receipt_long_rounded,
-                iconBg: RC.bg(Color(0xFFFFEDD5)),
-                iconColor: RC.fg(Color(0xFFEA580C)),
-                onTap: () => widget.onNavigateTab(1), // وەرگرتنی طلب
+              child: _buildStatCard(
+                title: AppStrings.tr('dash_stat_orders', widget.lang),
+                value: _totalOrders,
+                onTap: () => widget.onNavigateTab(2),
               ),
             ),
-            // Card 2: ماتۆرسوارانی چالاک
             SizedBox(
               width: cardWidth,
-              child: _buildKPICard(
-                title: AppStrings.tr('dashboard_kpi_active_couriers', widget.lang),
-                value: _activeCouriers,
-                trend: AppStrings.tr('dashboard_kpi_active_couriers_trend', widget.lang),
-                icon: Icons.two_wheeler_rounded,
-                iconBg: RC.bg(Color(0xFFE8F5E9)),
-                iconColor: RC.fg(Color(0xFF16A34A)),
-                onTap: () => widget.onNavigateTab(3),
-              ),
-            ),
-            // Card 3: کڕیاران
-            SizedBox(
-              width: cardWidth,
-              child: _buildKPICard(
-                title: AppStrings.tr('dashboard_kpi_customers_title', widget.lang),
+              child: _buildStatCard(
+                title: AppStrings.tr('dash_stat_customers', widget.lang),
                 value: _totalCustomers,
-                trend: AppStrings.tr('dashboard_kpi_customers_trend', widget.lang),
-                icon: Icons.groups_rounded,
-                iconBg: RC.bg(Color(0xFFE0F2FE)),
-                iconColor: RC.fg(Color(0xFF0284C7)),
                 onTap: () => widget.onNavigateTab(4),
               ),
             ),
-            // Card 4: فرۆشیاران (Leftmost)
             SizedBox(
               width: cardWidth,
-              child: _buildKPICard(
-                title: AppStrings.tr('dashboard_kpi_vendors_stores', widget.lang),
-                value: _totalStores,
-                trend: AppStrings.tr('dashboard_kpi_vendors_trend', widget.lang),
-                icon: Icons.storefront_rounded,
-                iconBg: RC.bg(Color(0xFFF3E8FF)),
-                iconColor: RC.fg(Color(0xFF9333EA)),
-                onTap: () => widget.onNavigateTab(6), // فرۆشیاران (after شارەکانی کار)
+              child: _buildStatCard(
+                title: AppStrings.tr('dash_stat_vendors', widget.lang),
+                value: _totalVendors,
+                onTap: () => widget.onNavigateTab(6),
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              child: _buildStatCard(
+                title: AppStrings.tr('dash_stat_drivers', widget.lang),
+                value: _totalDrivers,
+                onTap: () => widget.onNavigateTab(3),
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              child: _buildStatCard(
+                title: AppStrings.tr('dash_stat_revenue', widget.lang),
+                value: _totalRevenue,
+                onTap: () => widget.onNavigateTab(8),
               ),
             ),
           ],
@@ -452,13 +439,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildKPICard({
+  Widget _buildStatCard({
     required String title,
     required String value,
-    required String trend,
-    required IconData icon,
-    required Color iconBg,
-    required Color iconColor,
     VoidCallback? onTap,
   }) {
     return AdminKpiTile(
@@ -475,7 +458,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
 
   // ============================================================================
-  // 3. MIDDLE CARDS: Chart Card (Left) & Live Map Card (Right)
+  // D. ANALYTICS (chart + map from existing data)
   // ============================================================================
   Widget _buildMiddleCardsRow() {
     return LayoutBuilder(
@@ -489,7 +472,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: SizedBox(height: chartH, child: _buildChartCard())),
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
               Expanded(child: SizedBox(height: chartH, child: _buildMapCard())),
             ],
           );
@@ -499,7 +482,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(height: phone ? 260.0 : chartH, child: _buildMapCard()),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             SizedBox(height: chartH, child: _buildChartCard()),
           ],
         );
@@ -507,77 +490,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // --- Right Card: شوێنی دلیڤەرییەکان (Live Map) ---
   Widget _buildMapCard() {
     final surfaces = AdminSurfaces.of(context);
     return Container(
       decoration: BoxDecoration(
         color: surfaces.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: surfaces.hairline),
-        boxShadow: [
-          BoxShadow(
-            color: surfaces.shadow,
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: surfaces.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Map Card Header
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                Text(
-                  AppStrings.tr('dashboard_delivery_map', widget.lang),
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                    color: surfaces.textPrimary,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: surfaces.successSoft,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.circle, size: 7, color: RC.fg(Color(0xFF16A34A))),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          AppStrings.tr('dashboard_delivery_riders_on_duty', widget.lang),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: RC.fg(Color(0xFF16A34A)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            child: Text(
+              AppStrings.tr('dashboard_delivery_map', widget.lang),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: surfaces.textPrimary,
+              ),
             ),
           ),
-          Divider(height: 1, color: AdminSurfaces.of(context).hairline),
-
-          // Interactive Map Area (Customer Map Style)
+          Divider(height: 1, color: surfaces.hairline),
           Expanded(
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
               child: RegaStandardMap(
                 key: _regaMapKey,
                 center: _centerLocus,
@@ -593,7 +531,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // --- Left Card: چالاکیی داواکارییەکان (Stacked Bar Chart) ---
   Widget _buildChartCard() {
     final surfaces = AdminSurfaces.of(context);
     final days7 = AppStrings.tr('days_7', widget.lang);
@@ -620,50 +557,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return Container(
           decoration: BoxDecoration(
             color: surfaces.card,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: surfaces.hairline),
-            boxShadow: [
-              BoxShadow(
-                color: surfaces.shadow,
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: surfaces.border),
           ),
           padding: EdgeInsets.symmetric(
-            horizontal: narrow ? 12 : 20,
-            vertical: 14,
+            horizontal: narrow ? 12 : 18,
+            vertical: 12,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header with Title & Legend & Days Dropdown
               Wrap(
                 spacing: 10,
-                runSpacing: 10,
+                runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 alignment: WrapAlignment.spaceBetween,
                 children: [
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 10,
-                    runSpacing: 8,
+                    runSpacing: 6,
                     children: [
                       Text(
                         AppStrings.tr('dashboard_order_activity', widget.lang),
                         style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
                           color: surfaces.textPrimary,
                         ),
                       ),
-                      _buildLegendDot(RC.bg(Color(0xFF166534)), AppStrings.tr('chart_legend_delivered', widget.lang)),
-                      _buildLegendDot(RC.bg(Color(0xFFEA580C)), AppStrings.tr('chart_legend_pending', widget.lang)),
-                      _buildLegendDot(RC.bg(Color(0xFFCBD5E1)), AppStrings.tr('chart_legend_on_the_way', widget.lang)),
+                      _buildLegendDot(const Color(0xFF166534), AppStrings.tr('chart_legend_delivered', widget.lang)),
+                      _buildLegendDot(const Color(0xFFEA580C), AppStrings.tr('chart_legend_pending', widget.lang)),
+                      _buildLegendDot(const Color(0xFFCBD5E1), AppStrings.tr('chart_legend_on_the_way', widget.lang)),
                     ],
                   ),
                   Container(
-                    height: 32,
+                    height: 30,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
@@ -690,36 +619,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           } else {
                             setState(() => _selectedDays = 'days_7');
                           }
+                          _loadDashboardData();
                         },
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-
-              // Custom Stacked Bar Chart with Gridlines
+              const SizedBox(height: 12),
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Y-Axis labels
                     Padding(
                       padding: const EdgeInsets.only(bottom: 22),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(tx('${maxScale.round()}'), style: TextStyle(fontSize: 10.5, color: RC.fg(Color(0xFF9CA3AF)), fontWeight: FontWeight.w700)),
-                          Text(tx('${(maxScale * 0.75).round()}'), style: TextStyle(fontSize: 10.5, color: RC.fg(Color(0xFF9CA3AF)), fontWeight: FontWeight.w700)),
-                          Text(tx('${(maxScale * 0.5).round()}'), style: TextStyle(fontSize: 10.5, color: RC.fg(Color(0xFF9CA3AF)), fontWeight: FontWeight.w700)),
-                          Text(tx('${(maxScale * 0.25).round()}'), style: TextStyle(fontSize: 10.5, color: RC.fg(Color(0xFF9CA3AF)), fontWeight: FontWeight.w700)),
-                          Text(tx('0'), style: TextStyle(fontSize: 10.5, color: RC.fg(Color(0xFF9CA3AF)), fontWeight: FontWeight.w700)),
+                          Text(tx('${maxScale.round()}'), style: TextStyle(fontSize: 10, color: surfaces.textTertiary, fontWeight: FontWeight.w600)),
+                          Text(tx('${(maxScale * 0.75).round()}'), style: TextStyle(fontSize: 10, color: surfaces.textTertiary, fontWeight: FontWeight.w600)),
+                          Text(tx('${(maxScale * 0.5).round()}'), style: TextStyle(fontSize: 10, color: surfaces.textTertiary, fontWeight: FontWeight.w600)),
+                          Text(tx('${(maxScale * 0.25).round()}'), style: TextStyle(fontSize: 10, color: surfaces.textTertiary, fontWeight: FontWeight.w600)),
+                          Text(tx('0'), style: TextStyle(fontSize: 10, color: surfaces.textTertiary, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 10),
-
-                    // Stacked Bars Area with Horizontal Dashed Gridlines
+                    const SizedBox(width: 8),
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, chartC) {
@@ -729,7 +654,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                           return Stack(
                             children: [
-                              // Gridlines
                               Positioned.fill(
                                 bottom: 22,
                                 child: Column(
@@ -738,19 +662,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     5,
                                     (index) => Container(
                                       height: 1,
-                                      color: AdminSurfaces.of(context).chipFill,
+                                      color: surfaces.hairline,
                                     ),
                                   ),
                                 ),
                               ),
-                              // Vertical Stacked Columns
                               if (_chartData.isEmpty)
                                 Positioned.fill(
                                   child: Center(
                                     child: Text(
-                                      tx('زانیارییە داراییەکان لە سێرڤەرەوە باردەکرێن...'),
+                                      tx(AppStrings.tr('refresh', widget.lang)),
                                       textAlign: TextAlign.center,
-                                      style: TextStyle(fontSize: 12, color: AdminSurfaces.of(context).textTertiary, fontWeight: FontWeight.w600),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: surfaces.textTertiary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 )
@@ -824,7 +751,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(width: 4),
         Text(
           tx(label),
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: surfaces.textSecondary),
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: surfaces.textSecondary),
         ),
       ],
     );
@@ -836,8 +763,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required double maxScale,
     required bool narrow,
   }) {
-    final barW = narrow ? 18.0 : 26.0;
-
+    final barW = narrow ? 18.0 : 24.0;
     final hCompleted = (d.completed / maxScale) * availH;
     final hPending = (d.pending / maxScale) * availH;
     final hOnTheWay = (d.onTheWay / maxScale) * availH;
@@ -849,15 +775,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Container(
           width: barW,
           clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-          ),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(5)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(height: hOnTheWay, color: RC.bg(Color(0xFFCBD5E1))),
-              Container(height: hPending, color: RC.bg(Color(0xFFEA580C))),
-              Container(height: hCompleted, color: RC.bg(Color(0xFF166534))),
+              Container(height: hOnTheWay, color: const Color(0xFFCBD5E1)),
+              Container(height: hPending, color: const Color(0xFFEA580C)),
+              Container(height: hCompleted, color: const Color(0xFF166534)),
             ],
           ),
         ),
@@ -868,7 +792,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: narrow ? 9 : 10,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color: AdminSurfaces.of(context).textSecondary,
           ),
         ),
@@ -877,35 +801,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // ============================================================================
-  // 4. BOTTOM CARD: داواکارییە نوێترینەکان (LATEST ORDERS TABLE)
+  // C. ORDERS OVERVIEW
   // ============================================================================
   Widget _buildLatestOrdersCard() {
     final surfaces = AdminSurfaces.of(context);
     TextStyle headerStyle() => TextStyle(
           fontWeight: FontWeight.w700,
-          fontSize: 12.5,
+          fontSize: 12,
           color: surfaces.textSecondary,
         );
     return Container(
       decoration: BoxDecoration(
         color: surfaces.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: surfaces.hairline),
-        boxShadow: [
-          BoxShadow(
-            color: surfaces.shadow,
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: surfaces.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header with Title & Filter Pills
           Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: MediaQuery.sizeOf(context).width < AdminBreakpoints.phone ? 12 : 20,
+              horizontal: MediaQuery.sizeOf(context).width < AdminBreakpoints.phone ? 12 : 16,
               vertical: 14,
             ),
             child: Column(
@@ -914,8 +830,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Text(
                   AppStrings.tr('dashboard_recent_orders', widget.lang),
                   style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w900,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
                     color: surfaces.textPrimary,
                   ),
                 ),
@@ -938,36 +854,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           Divider(height: 1, color: surfaces.hairline),
-
           LayoutBuilder(
             builder: (context, constraints) {
               if (_recentOrders.isEmpty) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 36),
                   child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.receipt_long_outlined, size: 36, color: RC.fg(Color(0xFFCBD5E1))),
-                        SizedBox(height: 8),
-                        Text(
-                          tx('هیچ داواکارییەکی نوێ نییە'),
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: RC.fg(Color(0xFF94A3B8))),
-                        ),
-                      ],
+                    child: Text(
+                      tx(AppStrings.tr('no_results', widget.lang)),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: surfaces.textTertiary,
+                      ),
                     ),
                   ),
                 );
               }
 
-              // Phones: stacked cards (no horizontal table scroll).
               if (constraints.maxWidth < AdminBreakpoints.phone) {
                 return Column(
                   children: _recentOrders.map(_buildOrderMobileCard).toList(),
                 );
               }
 
-              final tableWidth = constraints.maxWidth > 720 ? constraints.maxWidth : 720.0;
+              final tableWidth = constraints.maxWidth > 780 ? constraints.maxWidth : 780.0;
               return Scrollbar(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -976,7 +887,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Column(
                       children: [
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                           child: Row(
                             children: [
                               Expanded(flex: 2, child: Text(AppStrings.tr('col_order', widget.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: headerStyle())),
@@ -985,11 +896,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               const SizedBox(width: 6),
                               Expanded(flex: 2, child: Text(AppStrings.tr('col_vendor', widget.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: headerStyle())),
                               const SizedBox(width: 6),
-                              Expanded(flex: 2, child: Text(AppStrings.tr('col_courier', widget.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: headerStyle())),
+                              Expanded(flex: 2, child: Text(AppStrings.tr('col_amount', widget.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: headerStyle())),
                               const SizedBox(width: 6),
                               Expanded(flex: 2, child: Text(AppStrings.tr('col_status', widget.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: headerStyle())),
                               const SizedBox(width: 6),
-                              Expanded(flex: 1, child: Text(AppStrings.tr('col_time', widget.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: headerStyle())),
+                              Expanded(flex: 2, child: Text(AppStrings.tr('col_date', widget.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: headerStyle())),
                             ],
                           ),
                         ),
@@ -1014,16 +925,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onTap: () => setState(() => _selectedOrderFilter = key),
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(
-          color: active ? RC.bg(Color(0xFF113E2E)) : surfaces.chipFill,
+          color: active ? const Color(0xFF113E2E) : surfaces.chipFill,
           borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: active ? const Color(0xFF113E2E) : surfaces.border),
         ),
         child: Text(
           AppStrings.tr(key, widget.lang),
           style: TextStyle(
             fontSize: 12,
-            fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+            fontWeight: active ? FontWeight.w800 : FontWeight.w600,
             color: active ? Colors.white : surfaces.textSecondary,
           ),
         ),
@@ -1053,7 +965,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                       color: surfaces.textPrimary,
                     ),
                   ),
@@ -1071,7 +983,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: _statusFg(o.status),
                     ),
                   ),
@@ -1095,19 +1007,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 6),
             Row(
               children: [
-                Icon(Icons.two_wheeler_rounded, size: 14, color: surfaces.textSecondary),
-                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    tx(o.courierName),
+                    tx(o.amount),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: surfaces.textPrimary),
                   ),
                 ),
                 Text(
-                  tx(o.time),
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: surfaces.textSecondary),
+                  tx(o.date),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: surfaces.textSecondary),
                 ),
               ],
             ),
@@ -1119,178 +1029,132 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildOrderRow(RecentOrderEntry o) {
     final surfaces = AdminSurfaces.of(context);
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
     return InkWell(
       onTap: () => widget.onNavigateTab(1),
       child: Container(
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: surfaces.hairline)),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         child: Row(
           children: [
-          // 1. داواکاری (#DK-78421 >)
-          Expanded(
-            flex: 2,
-            child: Row(
-              children: [
-                Flexible(
+            Expanded(
+              flex: 2,
+              child: Text(
+                tx(o.orderCode),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: surfaces.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              flex: 2,
+              child: Text(
+                tx(o.customerName),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: surfaces.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              flex: 2,
+              child: Text(
+                tx(o.storeName),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: surfaces.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              flex: 2,
+              child: Text(
+                tx(o.amount),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: surfaces.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              flex: 2,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+                  decoration: BoxDecoration(
+                    color: _statusBg(o.status),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
                   child: Text(
-                    tx(o.orderCode),
+                    tx(_statusLabel(o.status)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      color: surfaces.textPrimary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
-                  size: 16,
-                  color: surfaces.textTertiary,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-
-          // 2. کڕیار
-          Expanded(
-            flex: 2,
-            child: Text(
-              tx(o.customerName),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: surfaces.textPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-
-          // 3. فرۆشیار
-          Expanded(
-            flex: 2,
-            child: Text(
-              tx(o.storeName),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: surfaces.textSecondary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-
-          // 4. ماتۆرسوار (Avatar + Name)
-          Expanded(
-            flex: 2,
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    o.courierAvatar,
-                    width: 24,
-                    height: 24,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      width: 24,
-                      height: 24,
-                      color: surfaces.chipFill,
-                      child: Icon(Icons.two_wheeler_rounded, size: 14, color: surfaces.textSecondary),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    tx(o.courierName),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: surfaces.textPrimary,
+                      color: _statusFg(o.status),
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-
-          // 5. دۆخ (Status Pill)
-          Expanded(
-            flex: 2,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
-                decoration: BoxDecoration(
-                  color: _statusBg(o.status),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  tx(_statusLabel(o.status)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: _statusFg(o.status),
-                  ),
+            const SizedBox(width: 6),
+            Expanded(
+              flex: 2,
+              child: Text(
+                tx('${o.date}  ${o.time}'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: surfaces.textSecondary,
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 6),
-
-          // 6. کات
-          Expanded(
-            flex: 1,
-            child: Text(
-              tx(o.time),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AdminSurfaces.of(context).textSecondary,
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Color _statusFg(String status) {
     switch (status) {
       case 'delivered':
       case 'completed':
-        return RC.bg(Color(0xFF16A34A));
+        return const Color(0xFF16A34A);
       case 'on_the_way':
       case 'arrived_customer':
       case 'picked_up':
-        return RC.bg(Color(0xFFEA580C));
+        return const Color(0xFFEA580C);
       case 'preparing':
       case 'ready':
-        return RC.bg(Color(0xFF4338CA));
+        return const Color(0xFF4338CA);
       case 'cancelled':
       case 'rejected':
-        return RC.bg(Color(0xFFDC2626));
+        return const Color(0xFFDC2626);
       case 'pending':
       default:
-        return RC.bg(Color(0xFFD97706));
+        return const Color(0xFFD97706);
     }
   }
 
@@ -1304,20 +1168,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     switch (status) {
       case 'delivered':
       case 'completed':
-        return dark ? RC.bg(Color(0xFF14532D)) : RC.bg(Color(0xFFDCFCE7));
+        return dark ? const Color(0xFF14532D) : const Color(0xFFDCFCE7);
       case 'on_the_way':
       case 'arrived_customer':
       case 'picked_up':
-        return dark ? RC.bg(Color(0xFF3B2112)) : RC.bg(Color(0xFFFFEDD5));
+        return dark ? const Color(0xFF3B2112) : const Color(0xFFFFEDD5);
       case 'preparing':
       case 'ready':
-        return dark ? RC.bg(Color(0xFF1E1B4B)) : RC.bg(Color(0xFFE0E7FF));
+        return dark ? const Color(0xFF1E1B4B) : const Color(0xFFE0E7FF);
       case 'cancelled':
       case 'rejected':
-        return dark ? RC.bg(Color(0xFF3F1D1D)) : RC.bg(Color(0xFFFEE2E2));
+        return dark ? const Color(0xFF3F1D1D) : const Color(0xFFFEE2E2);
       case 'pending':
       default:
-        return dark ? RC.bg(Color(0xFF422006)) : RC.bg(Color(0xFFFEF3C7));
+        return dark ? const Color(0xFF422006) : const Color(0xFFFEF3C7);
     }
   }
 }

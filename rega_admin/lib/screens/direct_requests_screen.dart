@@ -263,6 +263,7 @@ class _DirectRequestsScreenState extends State<DirectRequestsScreen> {
                   _detailRow(
                     tx('ژمارەی مۆبایل'),
                     IraqPhoneFormatter.display(phone.isEmpty ? '-' : phone),
+                    ltrValue: phone.isNotEmpty,
                   ),
                   _detailRow(tx('ناونیشانی داواکاری'), (parsed['address'] ?? '-').toString()),
                   _detailRow(tx('تێبینی بابەت'), (parsed['notes'] ?? '-').toString()),
@@ -289,10 +290,9 @@ class _DirectRequestsScreenState extends State<DirectRequestsScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    TextButton.icon(
+                    TextButton(
                       onPressed: () => _openImage(imageUrl),
-                      icon: const Icon(Icons.open_in_full_rounded, size: 16),
-                      label: Text(tx('کردنەوەی وێنە')),
+                      child: Text(tx('کردنەوەی وێنە'), style: const TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ],
                 ],
@@ -301,56 +301,84 @@ class _DirectRequestsScreenState extends State<DirectRequestsScreen> {
           ),
         ),
         actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: RC.bg(const Color(0xFFDC2626)),
-              foregroundColor: RC.fg(Colors.white),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
-            ),
+          TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(tx('داخستن'), style: const TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(tx('داخستن'), style: const TextStyle(fontWeight: FontWeight.w800)),
           ),
           if (status == 'open')
-            FilledButton.icon(
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: RegaColors.orange,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
               onPressed: () async {
                 Navigator.pop(ctx);
                 await _accept(ticket);
               },
-              icon: const Icon(Icons.check_circle_rounded, size: 18),
-              label: Text(tx('قبوڵکردن')),
+              child: Text(tx('قبوڵکردن'), style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           if (status == 'in_progress')
-            FilledButton.icon(
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: RegaColors.emeraldDark,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
               onPressed: () async {
                 Navigator.pop(ctx);
                 await _resolve(ticket);
               },
-              icon: const Icon(Icons.done_all_rounded, size: 18),
-              label: Text(tx('تەواوکردن')),
+              child: Text(tx('تەواوکردن'), style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
         ],
       ),
     );
   }
 
-  Widget _detailRow(String label, String value) {
+  Widget _detailRow(String label, String value, {bool ltrValue = false}) {
+    final surfaces = AdminSurfaces.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: RC.fg(Colors.grey.shade600),
-            ),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: ResponsiveDetailRow(
+        label: label,
+        value: value,
+        ltrValue: ltrValue,
+        labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: surfaces.textTertiary),
+        valueStyle: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: surfaces.textPrimary),
+      ),
+    );
+  }
+
+  Widget _statusFilterChip(String value, String label) {
+    final surfaces = AdminSurfaces.of(context);
+    final selected = _statusFilter == value;
+    return InkWell(
+      onTap: () {
+        if (_statusFilter == value) return;
+        setState(() => _statusFilter = value);
+        _load();
+      },
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? RegaColors.orange.withValues(alpha: 0.1) : surfaces.chipFill,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? RegaColors.orange.withValues(alpha: 0.45) : surfaces.hairline,
           ),
-          const SizedBox(height: 2),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-        ],
+        ),
+        child: Text(
+          tx(label),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+            color: selected ? RegaColors.orange : surfaces.textSecondary,
+          ),
+        ),
       ),
     );
   }
@@ -375,13 +403,9 @@ class _DirectRequestsScreenState extends State<DirectRequestsScreen> {
                 builder: (context, constraints) {
                   final chips = [
                     for (final f in filters)
-                      ChoiceChip(
-                        label: Text(tx(f.$2)),
-                        selected: _statusFilter == f.$1,
-                        onSelected: (_) {
-                          setState(() => _statusFilter = f.$1);
-                          _load();
-                        },
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: _statusFilterChip(f.$1, f.$2),
                       ),
                   ];
                   return Row(
@@ -390,27 +414,18 @@ class _DirectRequestsScreenState extends State<DirectRequestsScreen> {
                         child: constraints.maxWidth < AdminBreakpoints.phone
                             ? SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: [
-                                    for (final c in chips)
-                                      Padding(
-                                        padding: const EdgeInsetsDirectional.only(end: 8),
-                                        child: c,
-                                      ),
-                                  ],
-                                ),
+                                child: Row(children: chips),
                               )
-                            : Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: chips,
-                              ),
+                            : Wrap(spacing: 0, runSpacing: 8, children: chips),
                       ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        tooltip: tx('نوێکردنەوە'),
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          side: BorderSide(color: AdminSurfaces.of(context).hairline),
+                        ),
                         onPressed: () => _load(),
-                        icon: const Icon(Icons.sync_rounded),
+                        child: Text(tx('نوێکردنەوە'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
                       ),
                     ],
                   );
@@ -438,7 +453,7 @@ class _DirectRequestsScreenState extends State<DirectRequestsScreen> {
                       : ListView.separated(
                           padding: EdgeInsets.fromLTRB(padH, 4, padH, 24),
                           itemCount: _tickets.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
                           itemBuilder: (_, i) => Center(
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 1120),
@@ -452,6 +467,7 @@ class _DirectRequestsScreenState extends State<DirectRequestsScreen> {
   }
 
   Widget _buildCard(Map<String, dynamic> ticket) {
+    final surfaces = AdminSurfaces.of(context);
     final parsed = _parsed(ticket);
     final user = ticket['user'] is Map
         ? Map<String, dynamic>.from(ticket['user'] as Map)
@@ -461,115 +477,181 @@ class _DirectRequestsScreenState extends State<DirectRequestsScreen> {
     final busy = id != null && _busyIds.contains(id);
     final imageUrl = _imageUrlOf(ticket);
     final phone = (parsed['phone'] ?? user['phone'] ?? '').toString();
+    final created = ticket['created_at']?.toString() ?? '';
+    final ticketNo = ticket['ticket_number']?.toString() ?? '';
 
-    return Card(
-      child: Padding(
-        padding: EdgeInsets.all(AdminBreakpoints.cardPadding(context)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  tx(ticket['subject']?.toString() ?? '-'),
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
-                ),
-                StatusBadge(status: status, lang: widget.lang),
-                Text(
-                  tx(ticket['ticket_number']?.toString() ?? ''),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: RC.fg(Colors.grey.shade600),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              tx('👤 ${user['name'] ?? '-'}  •  📞 ${IraqPhoneFormatter.display(phone.isEmpty ? '-' : phone)}'),
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              tx('📍 ${parsed['address'] ?? '-'}'),
-              style: TextStyle(fontSize: 13, color: RC.fg(Colors.grey.shade700)),
-            ),
-            if ((parsed['notes']?.toString() ?? '').trim().isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                tx('📝 ${parsed['notes']}'),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: RC.fg(Colors.grey.shade700)),
-              ),
-            ],
-            if (imageUrl != null) ...[
-              const SizedBox(height: 10),
-              InkWell(
-                onTap: () => _openImage(imageUrl),
-                borderRadius: BorderRadius.circular(12),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 380),
-                    child: AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: Image.network(
-                        imageUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => ColoredBox(
-                          color: AdminSurfaces.of(context).chipFill,
-                          child: Center(child: Text(tx('نەتوانرا وێنە باربکرێت'))),
+    return Container(
+      decoration: surfaces.cardDecoration(radius: 14),
+      padding: EdgeInsets.symmetric(
+        horizontal: AdminBreakpoints.cardPadding(context),
+        vertical: AdminBreakpoints.cardPadding(context) - 2,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tx(ticket['subject']?.toString() ?? '-'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14.5,
+                        color: surfaces.textPrimary,
+                      ),
+                    ),
+                    if (ticketNo.isNotEmpty || created.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        tx([if (ticketNo.isNotEmpty) ticketNo, if (created.isNotEmpty) created].join('  •  ')),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: surfaces.textTertiary,
                         ),
                       ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              StatusBadge(status: status, lang: widget.lang),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _ticketMetaLine(
+            tx('کڕیار'),
+            tx(user['name']?.toString() ?? '-'),
+          ),
+          const SizedBox(height: 4),
+          _ticketMetaLine(
+            tx('مۆبایل'),
+            IraqPhoneFormatter.display(phone.isEmpty ? '-' : phone),
+            ltr: phone.isNotEmpty,
+          ),
+          const SizedBox(height: 4),
+          _ticketMetaLine(tx('ناونیشان'), tx(parsed['address']?.toString() ?? '-')),
+          if ((parsed['notes']?.toString() ?? '').trim().isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              tx(parsed['notes'].toString()),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: surfaces.textSecondary),
+            ),
+          ],
+          if (imageUrl != null) ...[
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: () => _openImage(imageUrl),
+              borderRadius: BorderRadius.circular(10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320, maxHeight: 140),
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => ColoredBox(
+                      color: surfaces.chipFill,
+                      child: Center(child: Text(tx('نەتوانرا وێنە باربکرێت'))),
                     ),
                   ),
                 ),
               ),
-            ],
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => _showDetails(ticket),
-                  icon: const Icon(Icons.visibility_rounded, size: 17),
-                  label: Text(tx('وردەکاری')),
-                ),
-                if (imageUrl != null)
-                  OutlinedButton.icon(
-                    onPressed: () => _openImage(imageUrl),
-                    icon: const Icon(Icons.image_rounded, size: 17),
-                    label: Text(tx('کردنەوەی وێنە')),
-                  ),
-                if (status == 'open')
-                  FilledButton.icon(
-                    onPressed: busy ? null : () => _accept(ticket),
-                    icon: busy
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.check_circle_rounded, size: 17),
-                    label: Text(tx('قبوڵکردن')),
-                  ),
-                if (status == 'in_progress')
-                  FilledButton.tonalIcon(
-                    onPressed: busy ? null : () => _resolve(ticket),
-                    icon: const Icon(Icons.done_all_rounded, size: 17),
-                    label: Text(tx('تەواوکردن')),
-                  ),
-              ],
             ),
           ],
-        ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () => _showDetails(ticket),
+                child: Text(tx('وردەکاری'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+              ),
+              if (imageUrl != null)
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => _openImage(imageUrl),
+                  child: Text(tx('وێنە'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                ),
+              if (status == 'open')
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: RegaColors.orange,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: busy ? null : () => _accept(ticket),
+                  child: busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : Text(tx('قبوڵکردن'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                ),
+              if (status == 'in_progress')
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: RegaColors.emeraldDark,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: busy ? null : () => _resolve(ticket),
+                  child: Text(tx('تەواوکردن'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                ),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _ticketMetaLine(String label, String value, {bool ltr = false}) {
+    final surfaces = AdminSurfaces.of(context);
+    final valueWidget = Text(
+      tx(value),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: surfaces.textPrimary),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 72,
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: surfaces.textTertiary),
+          ),
+        ),
+        Expanded(
+          child: ltr
+              ? Directionality(textDirection: TextDirection.ltr, child: valueWidget)
+              : valueWidget,
+        ),
+      ],
     );
   }
 }

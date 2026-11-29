@@ -28,6 +28,7 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
   List<Map<String, dynamic>> _staff = [];
   bool _loading = true;
   final _searchCtrl = TextEditingController();
+  String _activeFilter = 'all';
   bool _selectionMode = false;
   final Set<int> _selectedIds = {};
   bool _bulkBusy = false;
@@ -77,6 +78,21 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
   }
 
   List<int> get _staffIds => _staff.map((s) => s['id']).whereType<int>().toList();
+
+  List<Map<String, dynamic>> get _visibleStaff {
+    return _staff.where((s) {
+      final active = s['is_active'] != false;
+      if (_activeFilter == 'active') return active;
+      if (_activeFilter == 'inactive') return !active;
+      return true;
+    }).toList();
+  }
+
+  TextStyle get _headerStyle => TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w900,
+        color: AdminSurfaces.of(context).textTertiary,
+      );
 
   void _toggleSelectionMode() {
     setState(() {
@@ -192,7 +208,9 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
+        builder: (ctx, setDialogState) {
+          final dialogSurfaces = AdminSurfaces.of(ctx);
+          return AlertDialog(
           insetPadding: AdminBreakpoints.dialogInset(ctx),
           contentPadding: AdminBreakpoints.dialogContentPadding(ctx),
           actionsOverflowButtonSpacing: 8,
@@ -216,7 +234,13 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
                       controller: nameCtrl,
                       decoration: InputDecoration(
                         labelText: tx('ناو *'),
+                        filled: true,
+                        fillColor: dialogSurfaces.inputFill,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: dialogSurfaces.hairline),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -229,7 +253,13 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
                       decoration: InputDecoration(
                         labelText: tx('مۆبایل *'),
                         hintText: tx('0750 000 0000'),
+                        filled: true,
+                        fillColor: dialogSurfaces.inputFill,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: dialogSurfaces.hairline),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -240,7 +270,13 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
                       decoration: InputDecoration(
                         labelText: tx('ئیمەیڵ *'),
                         hintText: tx('admin@example.com'),
+                        filled: true,
+                        fillColor: dialogSurfaces.inputFill,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: dialogSurfaces.hairline),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -249,7 +285,13 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
                       obscureText: obscurePassword,
                       decoration: InputDecoration(
                         labelText: txn(isEdit ? 'وشەی نهێنی نوێ (ئارەزوومەندانە)' : 'وشەی نهێنی *'),
+                        filled: true,
+                        fillColor: dialogSurfaces.inputFill,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: dialogSurfaces.hairline),
+                        ),
                         suffixIcon: IconButton(
                           onPressed: () => setDialogState(() => obscurePassword = !obscurePassword),
                           icon: Icon(obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
@@ -260,18 +302,26 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
                     InputDecorator(
                       decoration: InputDecoration(
                         labelText: tx('ڕۆڵ'),
+                        filled: true,
+                        fillColor: dialogSurfaces.inputFill,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: dialogSurfaces.hairline),
+                        ),
                       ),
                       child: Text(
                         tx('ئەدمین'),
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: dialogSurfaces.textPrimary),
                       ),
                     ),
                     SwitchListTile(
                       value: isActive,
                       onChanged: (v) => setDialogState(() => isActive = v),
-                      title: Text(tx('چالاک'), style: TextStyle(fontWeight: FontWeight.w700)),
+                      title: Text(tx('چالاک'), style: TextStyle(fontWeight: FontWeight.w800)),
                       contentPadding: EdgeInsets.zero,
+                      activeThumbColor: RegaColors.orange,
+                      activeTrackColor: RegaColors.orange.withValues(alpha: 0.25),
                     ),
                   ],
                 ),
@@ -341,18 +391,17 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
               child: Text(tx(isEdit ? 'پاشەکەوتکردن' : 'دروستکردن')),
             ),
           ],
-        ),
+          );
+        },
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final onSurface = Theme.of(context).colorScheme.onSurface;
     final muted = Theme.of(context).brightness == Brightness.dark
         ? RC.bg(Color(0xFF94A3B8))
         : RC.bg(Color(0xFF64748B));
-    final cardBg = Theme.of(context).cardColor;
     final padH = AdminBreakpoints.pagePadH(context);
 
     return Directionality(
@@ -364,23 +413,14 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
             final phone = constraints.maxWidth < AdminBreakpoints.phone;
             final narrow = constraints.maxWidth < 800;
 
-            final title = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tx('هەژمارەکانی ئەدمین'),
-                  style: TextStyle(
-                    fontSize: phone ? 18 : 22,
-                    fontWeight: FontWeight.w900,
-                    color: onSurface,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  tx('دروستکردن و دەستکاریکردنی هەژماری ئەدمین — چوونە ژوورەوە بە ئیمەیڵ و وشەی نهێنی'),
-                  style: TextStyle(fontSize: 12.5, color: muted, fontWeight: FontWeight.w600),
-                ),
-              ],
+            final surfaces = AdminSurfaces.of(context);
+            final title = Text(
+              tx('هەژمارەکانی ئەدمین'),
+              style: TextStyle(
+                fontSize: phone ? 18 : 22,
+                fontWeight: FontWeight.w900,
+                color: surfaces.textPrimary,
+              ),
             );
 
             final topActions = AdminTopBarRow(
@@ -407,6 +447,8 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
                     ],
                   );
 
+            final visible = _visibleStaff;
+
             final toolbar = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -422,34 +464,55 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
                   onDeleteSelected: () => _bulkDeleteStaff(deleteAll: false),
                   onDeleteAll: () => _bulkDeleteStaff(deleteAll: true),
                   extraActions: [
-                    ElevatedButton.icon(
+                    ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: RC.bg(Color(0xFFEA580C)),
                         foregroundColor: RC.fg(Colors.white),
+                        elevation: 0,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       onPressed: _bulkBusy ? null : () => _showEditor(),
-                      icon: const Icon(Icons.person_add_alt_1_rounded),
-                      label: Text(tx('دروستکردنی ئەدمین'), style: TextStyle(fontWeight: FontWeight.w900)),
+                      child: Text(tx('دروستکردنی ئەدمین'), style: const TextStyle(fontWeight: FontWeight.w900)),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                SizedBox(
-                  width: phone ? constraints.maxWidth - padH * 2 : 280,
-                  child: TextField(
-                    controller: _searchCtrl,
-                    onSubmitted: (_) => _load(),
-                    decoration: InputDecoration(
-                      hintText: tx('گەڕان بە ناو، مۆبایل یان ئیمەیڵ...'),
-                      prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                      filled: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                LayoutBuilder(
+                  builder: (context, searchC) {
+                    final searchWidth = phone ? searchC.maxWidth : 320.0;
+                    return SizedBox(
+                      width: searchWidth,
+                      child: TextField(
+                        controller: _searchCtrl,
+                        onSubmitted: (_) => _load(),
+                        decoration: InputDecoration(
+                          hintText: tx('گەڕان بە ناو، مۆبایل یان ئیمەیڵ...'),
+                          filled: true,
+                          fillColor: surfaces.inputFill,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: surfaces.hairline),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: surfaces.hairline),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _activeFilterChip('all', 'هەموو'),
+                    _activeFilterChip('active', 'چالاک'),
+                    _activeFilterChip('inactive', 'ناچالاک'),
+                  ],
                 ),
               ],
             );
@@ -493,190 +556,344 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
                             Text(
                               tx('هیچ هەژماری ئەدمین نییە'),
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: onSurface),
+                              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AdminSurfaces.of(context).textPrimary),
                             ),
                             const SizedBox(height: 10),
-                            ElevatedButton.icon(
+                            ElevatedButton(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: RC.bg(Color(0xFFEA580C)),
                                 foregroundColor: RC.fg(Colors.white),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
                               onPressed: () => _showEditor(),
-                              icon: const Icon(Icons.person_add_alt_1_rounded),
-                              label: Text(tx('دروستکردنی یەکەم ئەدمین')),
+                              child: Text(tx('دروستکردنی یەکەم ئەدمین'), style: const TextStyle(fontWeight: FontWeight.w900)),
                             ),
                           ],
                         ),
                       ),
                     ),
                   )
+                else if (visible.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Text(
+                        tx('هیچ ئەدمینێک لەم فلتەرەدا نییە'),
+                        style: TextStyle(fontWeight: FontWeight.w800, color: muted),
+                      ),
+                    ),
+                  )
                 else
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(padH, 0, padH, 24),
-                    sliver: SliverList.separated(
-                      itemCount: _staff.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (ctx, i) {
-                        final staff = _staff[i];
-                        final id = staff['id'] as int;
-                        final active = staff['is_active'] != false;
-                        final email = staff['email']?.toString();
-                        final selected = _selectedIds.contains(id);
-                        return Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1080),
-                            child: Material(
-                              color: cardBg,
-                              borderRadius: BorderRadius.circular(14),
-                              child: InkWell(
-                                onTap: _selectionMode ? () => _toggleStaffSelected(id) : null,
-                                borderRadius: BorderRadius.circular(14),
-                                child: Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: selected
-                                      ? RegaColors.orange
-                                      : (Theme.of(context).brightness == Brightness.dark
-                                          ? RC.bg(Color(0xFF334155))
-                                          : RC.bg(Color(0xFFE2E8F0))),
-                                  width: selected ? 2 : 1,
-                                ),
-                              ),
-                              child: LayoutBuilder(
-                                builder: (context, rowC) {
-                                  final rowPhone = rowC.maxWidth < 520;
-                                  final avatarCol = Row(
-                                    crossAxisAlignment: rowPhone ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-                                    children: [
-                                      if (_selectionMode)
-                                        Padding(
-                                          padding: const EdgeInsetsDirectional.only(end: 8),
-                                          child: BulkSelectBadge(
-                                            selected: selected,
-                                            onChanged: (_) => _toggleStaffSelected(id),
-                                          ),
-                                        ),
-                                      CircleAvatar(
-                                        backgroundColor: RC.bg(Color(0xFFFFEDD5)),
-                                        child: Icon(
-                                          Icons.admin_panel_settings_rounded,
-                                          color: active ? RC.fg(Color(0xFFEA580C)) : RC.bg(Color(0xFF94A3B8)),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              tx(staff['name']?.toString() ?? ''),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 14,
-                                                color: onSurface,
-                                              ),
-                                            ),
-                                            Text(
-                                              tx('${staff['phone'] ?? ''} • ئەدمین'
-                                              '${email != null && email.isNotEmpty ? ' • $email' : ''}'),
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: muted,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                  final actions = Wrap(
-                                    spacing: 4,
-                                    runSpacing: 4,
-                                    crossAxisAlignment: WrapCrossAlignment.center,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: active ? RC.bg(Color(0xFFDCFCE7)) : RC.bg(Color(0xFFFEE2E2)),
-                                          borderRadius: BorderRadius.circular(20),
-                                        ),
-                                        child: Text(
-                                          tx(active ? 'چالاک' : 'ناچالاک'),
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w800,
-                                            color: active ? RC.bg(Color(0xFF16A34A)) : RC.bg(Color(0xFFDC2626)),
-                                          ),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        tooltip: tx('دەستکاری'),
-                                        onPressed: () => _showEditor(existing: staff),
-                                        icon: const Icon(Icons.edit_rounded),
-                                      ),
-                                      IconButton(
-                                        tooltip: txn(active ? 'ناچالاککردن' : 'چالاککردن'),
-                                        onPressed: () async {
-                                          try {
-                                            await widget.api.toggleAdminStaffActive(id);
-                                            await _load();
-                                            _snack('دۆخی هەژمار نوێکرایەوە');
-                                          } catch (e) {
-                                            _snack(e.toString(), error: true);
-                                          }
-                                        },
-                                        icon: Icon(
-                                          active ? Icons.toggle_on_rounded : Icons.toggle_off_rounded,
-                                          color: active ? RC.fg(Color(0xFF16A34A)) : RC.bg(Color(0xFF94A3B8)),
-                                          size: 32,
-                                        ),
-                                      ),
-                                      IconButton(
-                                        tooltip: tx('سڕینەوە'),
-                                        onPressed: () => _confirmDelete(staff),
-                                        icon: Icon(Icons.delete_forever_rounded, color: RC.fg(Color(0xFFDC2626))),
-                                      ),
-                                    ],
-                                  );
-                                  if (rowPhone) {
-                                    return Column(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      children: [
-                                        avatarCol,
-                                        const SizedBox(height: 10),
-                                        Align(alignment: AlignmentDirectional.centerEnd, child: actions),
-                                      ],
-                                    );
-                                  }
-                                  return Row(
-                                    crossAxisAlignment: CrossAxisAlignment.center,
-                                    children: [
-                                      Expanded(child: avatarCol),
-                                      const SizedBox(width: 8),
-                                      actions,
-                                    ],
-                                  );
-                                },
-                              ),
-                            ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                    sliver: SliverToBoxAdapter(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1080),
+                          child: _buildStaffTableCard(visible, constraints.maxWidth),
+                        ),
+                      ),
                     ),
                   ),
               ],
             );
           },
         ),
+      ),
+    );
+  }
+
+  Widget _activeFilterChip(String value, String label) {
+    final surfaces = AdminSurfaces.of(context);
+    final selected = _activeFilter == value;
+    return InkWell(
+      onTap: () => setState(() => _activeFilter = value),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? RegaColors.orange.withValues(alpha: 0.1) : surfaces.chipFill,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? RegaColors.orange.withValues(alpha: 0.45) : surfaces.hairline,
+          ),
+        ),
+        child: Text(
+          tx(label),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+            color: selected ? RegaColors.orange : surfaces.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusBadge(bool isActive) {
+    final surfaces = AdminSurfaces.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: isActive ? surfaces.successSoft : surfaces.dangerSoft,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        tx(isActive ? 'چالاک' : 'ناچالاک'),
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w800,
+          color: isActive ? RC.bg(const Color(0xFF16A34A)) : RC.bg(const Color(0xFFDC2626)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionBtn({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    String? tooltip,
+  }) {
+    final surfaces = AdminSurfaces.of(context);
+    final btn = InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(color: surfaces.chipFill, borderRadius: BorderRadius.circular(8)),
+        child: Icon(icon, size: 17, color: color),
+      ),
+    );
+    if (tooltip == null) return btn;
+    return Tooltip(message: tooltip, child: btn);
+  }
+
+  Widget _buildStaffTableCard(List<Map<String, dynamic>> list, double viewportWidth) {
+    final surfaces = AdminSurfaces.of(context);
+    final useTable = viewportWidth >= 820;
+
+    Widget rowActions(Map<String, dynamic> staff, int id, bool active) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildActionBtn(
+            icon: Icons.edit_outlined,
+            color: RC.fg(const Color(0xFF475569)),
+            tooltip: tx('دەستکاری'),
+            onTap: () => _showEditor(existing: staff),
+          ),
+          const SizedBox(width: 6),
+          _buildActionBtn(
+            icon: active ? Icons.toggle_on_rounded : Icons.toggle_off_rounded,
+            color: active ? RC.fg(const Color(0xFF16A34A)) : RC.fg(const Color(0xFF94A3B8)),
+            tooltip: txn(active ? 'ناچالاککردن' : 'چالاککردن'),
+            onTap: () async {
+              try {
+                await widget.api.toggleAdminStaffActive(id);
+                await _load();
+                _snack('دۆخی هەژمار نوێکرایەوە');
+              } catch (e) {
+                _snack(e.toString(), error: true);
+              }
+            },
+          ),
+          const SizedBox(width: 6),
+          _buildActionBtn(
+            icon: Icons.delete_outline_rounded,
+            color: RC.fg(const Color(0xFFDC2626)),
+            tooltip: tx('سڕینەوە'),
+            onTap: () => _confirmDelete(staff),
+          ),
+        ],
+      );
+    }
+
+    Widget mobileCard(Map<String, dynamic> staff) {
+      final id = staff['id'] as int;
+      final active = staff['is_active'] != false;
+      final selected = _selectedIds.contains(id);
+      final email = staff['email']?.toString() ?? '';
+      return Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: surfaces.cardDecoration(radius: 14).copyWith(
+          border: Border.all(
+            color: selected ? RegaColors.orange : surfaces.hairline,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: _selectionMode ? () => _toggleStaffSelected(id) : null,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      if (_selectionMode)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: BulkSelectBadge(
+                            selected: selected,
+                            onChanged: (_) => _toggleStaffSelected(id),
+                          ),
+                        ),
+                      Expanded(
+                        child: Text(
+                          tx(staff['name']?.toString() ?? ''),
+                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: surfaces.textPrimary),
+                        ),
+                      ),
+                      _buildStatusBadge(active),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      tx(staff['phone']?.toString() ?? ''),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: surfaces.textSecondary),
+                    ),
+                  ),
+                  if (email.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        tx(email),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: surfaces.textTertiary),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Align(alignment: AlignmentDirectional.centerEnd, child: rowActions(staff, id, active)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (!useTable) {
+      return Column(children: list.map(mobileCard).toList());
+    }
+
+    return Container(
+      decoration: surfaces.cardDecoration(),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            decoration: BoxDecoration(
+              color: surfaces.mutedFill,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              border: Border(bottom: BorderSide(color: surfaces.hairline)),
+            ),
+            child: Row(
+              children: [
+                SizedBox(width: 44, child: Text(tx('ID'), style: _headerStyle)),
+                const SizedBox(width: 8),
+                Expanded(flex: 3, child: Text(tx('ناو'), style: _headerStyle)),
+                const SizedBox(width: 8),
+                Expanded(flex: 3, child: Text(tx('مۆبایل'), style: _headerStyle)),
+                const SizedBox(width: 8),
+                Expanded(flex: 4, child: Text(tx('ئیمەیڵ'), style: _headerStyle)),
+                const SizedBox(width: 8),
+                SizedBox(width: 88, child: Center(child: Text(tx('دۆخ'), style: _headerStyle))),
+                const SizedBox(width: 8),
+                SizedBox(width: 118, child: Text(tx('کردار'), textAlign: TextAlign.end, style: _headerStyle)),
+              ],
+            ),
+          ),
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: list.length,
+            separatorBuilder: (_, __) => Divider(height: 1, color: surfaces.hairline),
+            itemBuilder: (context, index) {
+              final staff = list[index];
+              final id = staff['id'] as int;
+              final active = staff['is_active'] != false;
+              final selected = _selectedIds.contains(id);
+              final email = staff['email']?.toString() ?? '';
+              return Material(
+                color: selected ? RegaColors.orange.withValues(alpha: 0.08) : Colors.transparent,
+                child: InkWell(
+                  onTap: _selectionMode ? () => _toggleStaffSelected(id) : null,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                    child: Row(
+                      children: [
+                        if (_selectionMode)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: BulkSelectBadge(
+                              selected: selected,
+                              onChanged: (_) => _toggleStaffSelected(id),
+                            ),
+                          ),
+                        SizedBox(
+                          width: 44,
+                          child: Text(
+                            tx('#$id'),
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: surfaces.textSecondary),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            tx(staff['name']?.toString() ?? ''),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: surfaces.textPrimary),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 3,
+                          child: Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              tx(staff['phone']?.toString() ?? ''),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: surfaces.textPrimary),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 4,
+                          child: Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              tx(email),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: surfaces.textSecondary),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(width: 88, child: Center(child: _buildStatusBadge(active))),
+                        const SizedBox(width: 8),
+                        SizedBox(width: 118, child: rowActions(staff, id, active)),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }

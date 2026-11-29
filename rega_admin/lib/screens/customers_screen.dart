@@ -13,13 +13,14 @@ import '../core/theme/app_theme.dart';
 import '../rega_i18n.dart';
 import '../rega_colors.dart';
 import '../widgets/send_customer_notification_dialog.dart';
-/// Representation of a customer item matching the exact design in the screenshot
+/// Representation of a customer row from live `/admin/customers` data.
 class CustomerItem {
   final int id;
   final String name;
   final String phone;
   final String city;
   final int totalOrders;
+  final num totalSpent;
   final String registerDate;
   final bool isActive;
   final bool isFemale;
@@ -30,6 +31,7 @@ class CustomerItem {
     required this.phone,
     required this.city,
     required this.totalOrders,
+    required this.totalSpent,
     required this.registerDate,
     required this.isActive,
     this.isFemale = false,
@@ -41,6 +43,7 @@ class CustomerItem {
     String? phone,
     String? city,
     int? totalOrders,
+    num? totalSpent,
     String? registerDate,
     bool? isActive,
     bool? isFemale,
@@ -51,6 +54,7 @@ class CustomerItem {
       phone: phone ?? this.phone,
       city: city ?? this.city,
       totalOrders: totalOrders ?? this.totalOrders,
+      totalSpent: totalSpent ?? this.totalSpent,
       registerDate: registerDate ?? this.registerDate,
       isActive: isActive ?? this.isActive,
       isFemale: isFemale ?? this.isFemale,
@@ -81,6 +85,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
   String _selectedStatus = 'all'; // all | active | inactive
   String _selectedPeriod = 'this_month'; // this_month | last_month | this_year
   int _currentPage = 1;
+  static const int _pageSize = 10;
 
   // Live KPI Metrics from PostgreSQL database (formatted in build via lang)
   int _totalCustomers = 0;
@@ -112,7 +117,6 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 
   List<CustomerItem> _customers = [];
-  bool _isLoading = true;
   bool _selectionMode = false;
   final Set<int> _selectedIds = {};
   bool _bulkBusy = false;
@@ -132,9 +136,6 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 
   Future<void> _loadFromBackend({bool silent = false}) async {
-    if (!silent && _customers.isEmpty) {
-      setState(() => _isLoading = true);
-    }
     try {
       final res = await widget.api.getCustomers();
 
@@ -171,6 +172,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
         final orderCount = (map['orders_count'] as num?)?.toInt() ??
             (map['customer_orders_count'] as num?)?.toInt() ??
             0;
+        final spent = (map['total_spent'] as num?) ?? 0;
         final createdAt = map['created_at']?.toString() ?? '2026-11-09';
         return CustomerItem(
           id: (map['id'] as num?)?.toInt() ?? 0,
@@ -178,6 +180,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
           phone: map['phone']?.toString() ?? '0750 000 ****',
           city: city,
           totalOrders: orderCount,
+          totalSpent: spent,
           registerDate: createdAt.split('T').first,
           isActive: map['is_active'] != false,
         );
@@ -198,12 +201,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
         _todayOrders = todayOrdersKpi >= 0 ? todayOrdersKpi : totalOrders;
         _newCustomersChart = chartSeries;
         _newCustomersYMax = yMax;
-        _isLoading = false;
       });
     } catch (_) {
-      if (mounted && !silent) {
-        setState(() => _isLoading = false);
-      }
+      // Keep previous rows; silent polls should not disrupt the UI.
+      if (!silent) return;
     }
   }
 
@@ -280,18 +281,42 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   List<CustomerItem> get _filteredCustomers {
     final query = _topSearchCtrl.text.trim().toLowerCase();
+    final queryDigits = query.replaceAll(RegExp(r'\D'), '');
     return _customers.where((c) {
       if (query.isNotEmpty) {
         final matchName = c.name.toLowerCase().contains(query);
-        final matchPhone = c.phone.replaceAll(' ', '').contains(query.replaceAll(' ', ''));
+        final phoneDigits = c.phone.replaceAll(RegExp(r'\D'), '');
+        final matchPhone = queryDigits.isNotEmpty
+            ? phoneDigits.contains(queryDigits)
+            : c.phone.toLowerCase().contains(query);
+        final matchId = c.id.toString().contains(query);
         final matchCity = c.city.toLowerCase().contains(query);
-        if (!matchName && !matchPhone && !matchCity) return false;
+        if (!matchName && !matchPhone && !matchId && !matchCity) return false;
       }
       if (_selectedCity != 'all' && c.city != _selectedCity) return false;
       if (_selectedStatus == 'active' && !c.isActive) return false;
       if (_selectedStatus == 'inactive' && c.isActive) return false;
       return true;
     }).toList();
+  }
+
+  int get _totalPages {
+    final n = _filteredCustomers.length;
+    if (n <= 0) return 1;
+    return ((n - 1) ~/ _pageSize) + 1;
+  }
+
+  List<CustomerItem> _pagedCustomers(List<CustomerItem> list) {
+    final totalPages = list.isEmpty ? 1 : ((list.length - 1) ~/ _pageSize) + 1;
+    final page = _currentPage.clamp(1, totalPages);
+    final start = (page - 1) * _pageSize;
+    if (start >= list.length) return const [];
+    return list.skip(start).take(_pageSize).toList();
+  }
+
+  void _setPage(int page) {
+    final max = _totalPages;
+    setState(() => _currentPage = page.clamp(1, max));
   }
 
   void _showAddCustomerDialog({CustomerItem? existing}) {
@@ -336,24 +361,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   contentPadding: AdminBreakpoints.dialogContentPadding(ctx),
                   actionsOverflowButtonSpacing: 8,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                  title: Row(
-                    children: [
-                      Icon(
-                        isEdit ? Icons.edit_rounded : Icons.person_add_rounded,
-                        color: RC.fg(Color(0xFF113E2E)),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          tx(isEdit
-                              ? AppStrings.tr('edit_customer', lang)
-                              : AppStrings.tr('add_customer_new', lang)),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-                        ),
-                      ),
-                    ],
+                  title: Text(
+                    tx(isEdit
+                        ? AppStrings.tr('edit_customer', lang)
+                        : AppStrings.tr('add_customer_new', lang)),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                   ),
                   content: SizedBox(
                     width: AdminBreakpoints.dialogWidth(ctx, max: 440),
@@ -682,120 +696,334 @@ class _CustomersScreenState extends State<CustomersScreen> {
     });
   }
 
-  void _showCustomerDetailsDialog(CustomerItem c) {
+  Future<void> _showCustomerDetailsDialog(CustomerItem c) async {
     final lang = _lang;
-    showDialog(
+    Map<String, dynamic> detail = {};
+    List<dynamic> addresses = const [];
+    List<dynamic> orders = const [];
+    try {
+      detail = await widget.api.getCustomerDetails(c.id);
+      addresses = detail['addresses'] as List<dynamic>? ?? [];
+      orders = detail['customer_orders'] as List<dynamic>? ?? [];
+    } catch (_) {
+      detail = {
+        'id': c.id,
+        'name': c.name,
+        'phone': c.phone,
+        'city': c.city,
+        'is_active': c.isActive,
+        'created_at': c.registerDate,
+        'total_spent': c.totalSpent,
+        'customer_orders_count': c.totalOrders,
+      };
+    }
+    if (!mounted) return;
+
+    final name = detail['name']?.toString() ?? c.name;
+    final phone = detail['phone']?.toString() ?? c.phone;
+    final email = detail['email']?.toString() ?? '';
+    final cityRaw = AppStrings.cityDbValue(
+      (detail['city']?.toString().trim().isNotEmpty == true)
+          ? detail['city'].toString()
+          : c.city,
+    );
+    final isActive = detail['is_active'] != false;
+    final spent = (detail['total_spent'] as num?) ?? c.totalSpent;
+    final orderCount = (detail['customer_orders_count'] as num?)?.toInt() ??
+        (detail['orders_count'] as num?)?.toInt() ??
+        c.totalOrders;
+    final createdAt = (detail['created_at']?.toString() ?? c.registerDate).split('T').first;
+
+    await showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        insetPadding: AdminBreakpoints.dialogInset(ctx),
-        contentPadding: AdminBreakpoints.dialogContentPadding(ctx),
-        actionsOverflowButtonSpacing: 8,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Row(
-          children: [
-            CircleAvatar(
-              backgroundColor: RC.bg(Color(0xFFE5E7EB)),
-              child: Icon(Icons.person_rounded, color: RC.fg(Color(0xFF6B7280))),
+      builder: (ctx) {
+        final surfaces = AdminSurfaces.of(ctx);
+        return Dialog(
+          insetPadding: AdminBreakpoints.dialogInset(ctx),
+          backgroundColor: surfaces.dialog,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: AdminBreakpoints.dialogWidth(ctx, max: 560),
+              maxHeight: AdminBreakpoints.dialogContentMaxHeight(ctx, max: 640),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tx(c.name),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tx(name),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 17,
+                                color: surfaces.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              tx('#${_d(detail['id'] ?? c.id)} · ${AppStrings.cityLabel(cityRaw, lang)}'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: surfaces.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      _buildStatusBadge(isActive),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: Icon(Icons.close_rounded, color: surfaces.textSecondary),
+                      ),
+                    ],
                   ),
-                  Text(
-                    tx(AppStrings.cityLabel(c.city, lang)),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: RC.fg(Color(0xFF9CA3AF))),
+                ),
+                Divider(height: 1, color: surfaces.hairline),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildDetailSection(
+                          title: AppStrings.tr('customer_account', lang),
+                          children: [
+                            _buildDetailRow(AppStrings.tr('col_customer_id', lang), '#${_d(detail['id'] ?? c.id)}', ltrValue: true),
+                            _buildDetailRow(AppStrings.tr('col_status', lang), isActive ? AppStrings.tr('active', lang) : AppStrings.tr('inactive', lang)),
+                            _buildDetailRow(AppStrings.tr('col_register_date', lang), createdAt, ltrValue: true),
+                            _buildDetailRow(AppStrings.tr('col_total_orders', lang), _d(orderCount)),
+                            _buildDetailRow(AppStrings.tr('col_total_spent', lang), formatIqd(spent, lang: lang), ltrValue: true),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        _buildDetailSection(
+                          title: AppStrings.tr('customer_contact', lang),
+                          children: [
+                            _buildDetailRow(AppStrings.tr('phone', lang), phone, ltrValue: true),
+                            if (email.isNotEmpty)
+                              _buildDetailRow(tx(lang == 'en' ? 'Email' : lang == 'ar' ? 'البريد' : 'ئیمەیڵ'), email, ltrValue: true),
+                            _buildDetailRow(AppStrings.tr('city', lang), AppStrings.cityLabel(cityRaw, lang)),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        _buildDetailSection(
+                          title: AppStrings.tr('customer_addresses', lang),
+                          children: [
+                            if (addresses.isEmpty)
+                              Text(
+                                tx(AppStrings.tr('no_addresses', lang)),
+                                style: TextStyle(fontSize: 12.5, color: surfaces.textSecondary, fontWeight: FontWeight.w600),
+                              )
+                            else
+                              ...addresses.map((a) {
+                                final m = a as Map<String, dynamic>;
+                                final label = m['label']?.toString() ?? '';
+                                final line = m['address_line']?.toString() ?? '';
+                                final hood = m['neighborhood'] is Map
+                                    ? (m['neighborhood'] as Map)['name_ku']?.toString() ?? ''
+                                    : '';
+                                final text = [
+                                  if (label.isNotEmpty) label,
+                                  if (line.isNotEmpty) line,
+                                  if (hood.isNotEmpty) hood,
+                                ].join(' · ');
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: Text(
+                                    tx(text.isEmpty ? '—' : text),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: surfaces.textPrimary,
+                                    ),
+                                  ),
+                                );
+                              }),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        _buildDetailSection(
+                          title: AppStrings.tr('customer_order_history', lang),
+                          children: [
+                            if (orders.isEmpty)
+                              Text(
+                                tx(AppStrings.tr('no_customer_orders', lang)),
+                                style: TextStyle(fontSize: 12.5, color: surfaces.textSecondary, fontWeight: FontWeight.w600),
+                              )
+                            else
+                              ...orders.take(12).map((o) {
+                                final m = o as Map<String, dynamic>;
+                                final store = m['store'] is Map
+                                    ? (m['store'] as Map)['name_ku']?.toString() ?? ''
+                                    : '';
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: surfaces.mutedFill,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: surfaces.hairline),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        tx('${m['order_number'] ?? ''} · $store'),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12.5,
+                                          color: surfaces.textPrimary,
+                                        ),
+                                      ),
+                                      if ((m['delivery_address']?.toString() ?? '').isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          tx('${m['delivery_address']}'),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontSize: 11.5, color: surfaces.textSecondary),
+                                        ),
+                                      ],
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 6,
+                                        alignment: WrapAlignment.spaceBetween,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          Text(
+                                            tx(formatIqd(m['total_amount'] as num?, lang: lang)),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w900,
+                                              color: RegaColors.emeraldDark,
+                                              fontSize: 12.5,
+                                            ),
+                                          ),
+                                          StatusBadge(
+                                            status: m['status']?.toString() ?? 'pending',
+                                            lang: lang,
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
+                ),
+                Divider(height: 1, color: surfaces.hairline),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          final ok = await showSendCustomerNotificationDialog(
+                            context,
+                            api: widget.api,
+                            lang: lang,
+                            preselectedIds: {c.id},
+                            preselectedLabel: '${c.name} ${c.phone}'.trim(),
+                          );
+                          if (ok && mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(tx('ئاگاداری نێردرا — لە سندوقی ئەپی کڕیار دەردەکەوێت')),
+                                backgroundColor: RegaColors.emeraldDark,
+                              ),
+                            );
+                          }
+                        },
+                        child: Text(tx('ناردنی ئاگاداری')),
+                      ),
+                      OutlinedButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _showAddCustomerDialog(existing: c);
+                        },
+                        child: Text(AppStrings.tr('edit', lang)),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: RC.bg(const Color(0xFF0F172A)),
+                          foregroundColor: RC.fg(Colors.white),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          elevation: 0,
+                        ),
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(AppStrings.tr('close', lang), style: const TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            _buildStatusBadge(c.isActive),
-          ],
-        ),
-        content: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: AdminBreakpoints.dialogWidth(ctx, max: 420),
-            maxHeight: AdminBreakpoints.dialogContentMaxHeight(ctx, max: 520),
           ),
-          child: SizedBox(
-            width: AdminBreakpoints.dialogWidth(ctx, max: 420),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildDetailRow('📱 ${AppStrings.tr('phone', lang)}:', c.phone, ltrValue: true),
-                  _buildDetailRow('🏙️ ${AppStrings.tr('city', lang)}:', AppStrings.cityLabel(c.city, lang)),
-                  _buildDetailRow(
-                    '🛍️ ${AppStrings.tr('total_orders_label', lang)}:',
-                    '${_d(c.totalOrders)} ${AppStrings.tr('orders_count_suffix', lang)}',
-                  ),
-                  _buildDetailRow('📅 ${AppStrings.tr('col_register_date', lang)}:', c.registerDate, ltrValue: true),
-                ],
-              ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDetailSection({required String title, required List<Widget> children}) {
+    final surfaces = AdminSurfaces.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: surfaces.mutedFill,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: surfaces.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tx(title),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w900,
+              color: surfaces.textPrimary,
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final ok = await showSendCustomerNotificationDialog(
-                context,
-                api: widget.api,
-                lang: lang,
-                preselectedIds: {c.id},
-                preselectedLabel: '${c.name} ${c.phone}'.trim(),
-              );
-              if (ok && mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(tx('ئاگاداری نێردرا — لە سندوقی ئەپی کڕیار دەردەکەوێت')),
-                    backgroundColor: RegaColors.emeraldDark,
-                  ),
-                );
-              }
-            },
-            child: Text(tx('ناردنی ئاگاداری')),
-          ),
-          OutlinedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _showAddCustomerDialog(existing: c);
-            },
-            child: Text(AppStrings.tr('edit', lang)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: RC.bg(const Color(0xFFDC2626)),
-              foregroundColor: RC.fg(Colors.white),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
-            ),
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(AppStrings.tr('close', lang), style: const TextStyle(fontWeight: FontWeight.bold)),
-          ),
+          const SizedBox(height: 10),
+          ...children,
         ],
       ),
     );
   }
 
   Widget _buildDetailRow(String label, String value, {bool ltrValue = false}) {
-    return ResponsiveDetailRow(
-      label: label,
-      value: value,
-      ltrValue: ltrValue,
-      labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: RC.fg(Color(0xFF4B5563))),
-      valueStyle: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: RC.fg(Color(0xFF111827))),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: ResponsiveDetailRow(
+        label: label,
+        value: value,
+        ltrValue: ltrValue,
+        labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: RC.fg(Color(0xFF64748B))),
+        valueStyle: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: RC.fg(Color(0xFF0F172A))),
+      ),
     );
   }
 
@@ -805,7 +1033,6 @@ class _CustomersScreenState extends State<CustomersScreen> {
   @override
   Widget build(BuildContext context) {
     final filtered = _filteredCustomers;
-
     final padH = AdminBreakpoints.pagePadH(context);
     return Directionality(
       textDirection: widget.lang == 'en' ? TextDirection.ltr : TextDirection.rtl,
@@ -816,19 +1043,74 @@ class _CustomersScreenState extends State<CustomersScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Top Header Area (Matching Screenshot)
               _buildTopHeader(),
+              const SizedBox(height: 12),
+              BulkDeleteBar(
+                lang: _lang,
+                selectionMode: _selectionMode,
+                selectedCount: _selectedIds.length,
+                totalCount: filtered.length,
+                busy: _bulkBusy,
+                onToggleSelectionMode: _toggleSelectionMode,
+                onSelectAll: _selectAllFilteredCustomers,
+                onClearSelection: _clearSelection,
+                onDeleteSelected: () => _bulkDeleteCustomers(deleteAll: false),
+                onDeleteAll: () => _bulkDeleteCustomers(deleteAll: true),
+                extraActions: [
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: RC.fg(const Color(0xFF0F172A)),
+                      side: BorderSide(color: RC.bg(const Color(0xFFE2E8F0))),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: _bulkBusy
+                        ? null
+                        : () async {
+                            final ok = await showSendCustomerNotificationDialog(
+                              context,
+                              api: widget.api,
+                              lang: _lang,
+                            );
+                            if (ok && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(tx('ئاگاداری نێردرا — لە سندوقی ئەپی کڕیار دەردەکەوێت')),
+                                  backgroundColor: RegaColors.emeraldDark,
+                                ),
+                              );
+                            }
+                          },
+                    child: Text(
+                      tx('ناردنی ئاگاداری'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: RC.bg(const Color(0xFFEA580C)),
+                      foregroundColor: RC.fg(Colors.white),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: _bulkBusy ? null : () => _showAddCustomerDialog(),
+                    child: Text(
+                      AppStrings.tr('add_customer', _lang),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 20),
-
-              // 2. 4 Top KPI Metric Cards (Matching Screenshot)
               _buildKPICardsRow(),
               const SizedBox(height: 20),
-
-              // 3. Middle Section: Chart on Left, Filter Bar on Right
               _buildMiddleSection(),
               const SizedBox(height: 16),
-
-              // 4. Main Customers Table Card (Matching Screenshot)
               _buildCustomersTableCard(filtered),
             ],
           ),
@@ -837,149 +1119,60 @@ class _CustomersScreenState extends State<CustomersScreen> {
     );
   }
 
-  // ============================================================================
-  // 1. TOP HEADER (Matching Screenshot: Title & Button on Right, Profile on Left)
-  // ============================================================================
   Widget _buildTopHeader() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 980;
-        final titleSize = constraints.maxWidth < 400 ? 18.0 : 22.0;
+        final w = constraints.maxWidth;
+        final isCompact = w < AdminBreakpoints.headerCompact;
+        final isNarrow = w < 960;
+        final titleSize = w < 400 ? 18.0 : 22.0;
 
-        final titleAndButton = Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 14,
-          runSpacing: 10,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppStrings.tr('customers_title', _lang),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: titleSize,
-                    fontWeight: FontWeight.w900,
-                    color: AdminSurfaces.of(context).textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  AppStrings.tr('customers_subtitle', _lang),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AdminSurfaces.of(context).textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                BulkDeleteBar(
-                  lang: _lang,
-                  selectionMode: _selectionMode,
-                  selectedCount: _selectedIds.length,
-                  totalCount: _filteredCustomers.length,
-                  busy: _bulkBusy,
-                  onToggleSelectionMode: _toggleSelectionMode,
-                  onSelectAll: _selectAllFilteredCustomers,
-                  onClearSelection: _clearSelection,
-                  onDeleteSelected: () => _bulkDeleteCustomers(deleteAll: false),
-                  onDeleteAll: () => _bulkDeleteCustomers(deleteAll: true),
-                ),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: RC.fg(const Color(0xFF113E2E)),
-                    side: BorderSide(color: RC.fg(const Color(0xFF113E2E))),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () async {
-                    final ok = await showSendCustomerNotificationDialog(
-                      context,
-                      api: widget.api,
-                      lang: _lang,
-                    );
-                    if (ok && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(tx('ئاگاداری نێردرا — لە سندوقی ئەپی کڕیار دەردەکەوێت')),
-                          backgroundColor: RegaColors.emeraldDark,
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.notifications_active_rounded, size: 18),
-                  label: Text(
-                    tx('ناردنی ئاگاداری'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: RC.bg(Color(0xFF113E2E)),
-                    foregroundColor: RC.fg(Colors.white),
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () => _showAddCustomerDialog(),
-                  icon: Icon(Icons.add, size: 18, color: RC.fg(Colors.white)),
-                  label: Text(
-                    AppStrings.tr('add_customer', _lang),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
-            ),
-          ],
+        final titleBlock = Text(
+          AppStrings.tr('customers_title', _lang),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: titleSize,
+            fontWeight: FontWeight.w900,
+            color: AdminSurfaces.of(context).textPrimary,
+          ),
         );
 
         final topActions = AdminTopBarRow(
           searchCtrl: _topSearchCtrl,
           hintText: AppStrings.tr('search_customer', _lang),
-          onSearchChanged: (_) => setState(() {}),
+          onSearchChanged: (_) => setState(() {
+            _currentPage = 1;
+          }),
         );
 
-        if (constraints.maxWidth < AdminBreakpoints.headerCompact) {
+        if (isCompact) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               topActions,
               const SizedBox(height: 12),
-              titleAndButton,
+              titleBlock,
             ],
           );
         } else if (isNarrow) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              titleAndButton,
+              titleBlock,
               const SizedBox(height: 12),
               topActions,
             ],
           );
-        } else {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(child: titleAndButton),
-              const SizedBox(width: 12),
-              Flexible(child: topActions),
-            ],
-          );
         }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: titleBlock),
+            const SizedBox(width: 12),
+            Flexible(child: topActions),
+          ],
+        );
       },
     );
   }
@@ -1104,87 +1297,129 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   Widget _buildFilterBar() {
     final lang = _lang;
-    return Wrap(
-      spacing: 10,
-      runSpacing: 8,
-      children: [
-        _buildDropdownPill(
-          icon: Icons.calendar_today_outlined,
-          value: _selectedPeriod,
-          items: [
-            ('this_month', AppStrings.tr('this_month', lang)),
-            ('last_month', AppStrings.tr('last_month', lang)),
-            ('this_year', AppStrings.tr('this_year', lang)),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final gap = 12.0;
+        final cols = w < 480 ? 1 : (w < 800 ? 2 : 3);
+        final itemWidth = cols == 1 ? w : AdminBreakpoints.cardWidth(w, cols, gap);
+
+        Widget filterField({required String label, required Widget child}) {
+          return SizedBox(
+            width: itemWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tx(label),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: RC.fg(const Color(0xFF64748B)),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                child,
+              ],
+            ),
+          );
+        }
+
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            filterField(
+              label: AppStrings.tr('registration_period', lang),
+              child: _buildDropdownPill(
+                value: _selectedPeriod,
+                items: const ['this_month', 'last_month', 'this_year'],
+                labels: [
+                  AppStrings.tr('this_month', lang),
+                  AppStrings.tr('last_month', lang),
+                  AppStrings.tr('this_year', lang),
+                ],
+                onChanged: (v) => setState(() {
+                  _selectedPeriod = v ?? 'this_month';
+                  _currentPage = 1;
+                }),
+              ),
+            ),
+            filterField(
+              label: AppStrings.tr('customer_status_filter', lang),
+              child: _buildDropdownPill(
+                value: _selectedStatus,
+                items: const ['all', 'active', 'inactive'],
+                labels: [
+                  AppStrings.tr('all_statuses', lang),
+                  AppStrings.tr('active', lang),
+                  AppStrings.tr('inactive', lang),
+                ],
+                onChanged: (v) => setState(() {
+                  _selectedStatus = v ?? 'all';
+                  _currentPage = 1;
+                }),
+              ),
+            ),
+            filterField(
+              label: AppStrings.tr('city', lang),
+              child: _buildDropdownPill(
+                value: _selectedCity,
+                items: ['all', ...AppStrings.knownCitiesKu],
+                labels: [
+                  AppStrings.tr('all_cities', lang),
+                  for (final c in AppStrings.knownCitiesKu) AppStrings.cityLabel(c, lang),
+                ],
+                onChanged: (v) => setState(() {
+                  _selectedCity = v ?? 'all';
+                  _currentPage = 1;
+                }),
+              ),
+            ),
           ],
-          onChanged: (v) => setState(() => _selectedPeriod = v ?? 'this_month'),
-        ),
-        _buildDropdownPill(
-          icon: Icons.person_outline_rounded,
-          value: _selectedStatus,
-          items: [
-            ('all', AppStrings.tr('customer_status_filter', lang)),
-            ('active', AppStrings.tr('active', lang)),
-            ('inactive', AppStrings.tr('inactive', lang)),
-          ],
-          onChanged: (v) => setState(() => _selectedStatus = v ?? 'all'),
-        ),
-        _buildDropdownPill(
-          icon: Icons.location_on_outlined,
-          value: _selectedCity,
-          items: [
-            ('all', AppStrings.tr('all_cities', lang)),
-            for (final c in AppStrings.knownCitiesKu) (c, AppStrings.cityLabel(c, lang)),
-          ],
-          onChanged: (v) => setState(() => _selectedCity = v ?? 'all'),
-        ),
-      ],
+        );
+      },
     );
   }
 
   Widget _buildDropdownPill({
-    required IconData icon,
     required String value,
-    required List<(String, String)> items,
+    required List<String> items,
+    List<String>? labels,
     required ValueChanged<String?> onChanged,
   }) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 38),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
         color: AdminSurfaces.of(context).card,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: RC.bg(Color(0xFFE2E8F0))),
+        border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: value,
+          isExpanded: true,
           isDense: true,
-          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(Color(0xFF64748B))),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: RC.fg(const Color(0xFF64748B))),
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 12.5,
             fontWeight: FontWeight.w700,
             color: AdminSurfaces.of(context).textPrimary,
           ),
-          items: items.map((item) {
-            return DropdownMenuItem<String>(
-              value: item.$1,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 15, color: RC.fg(Color(0xFF64748B))),
-                  const SizedBox(width: 6),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 160),
-                    child: Text(
-                      tx(item.$2),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
+          items: [
+            for (var i = 0; i < items.length; i++)
+              DropdownMenuItem<String>(
+                value: items[i],
+                child: Text(
+                  tx(labels != null && i < labels.length ? labels[i] : items[i]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            );
-          }).toList(),
+          ],
           onChanged: onChanged,
         ),
       ),
@@ -1208,20 +1443,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
     final yMax = _newCustomersYMax;
     final yTicks = List<int>.generate(5, (i) => ((yMax * (4 - i)) / 4).round());
 
+    final surfaces = AdminSurfaces.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: surfaces.cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1232,7 +1457,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
-              color: AdminSurfaces.of(context).textPrimary,
+              color: surfaces.textPrimary,
             ),
           ),
           const SizedBox(height: 10),
@@ -1334,194 +1559,200 @@ class _CustomersScreenState extends State<CustomersScreen> {
       child: InkWell(
         onTap: _selectionMode ? () => _toggleCustomerSelected(c.id) : null,
         child: Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: surfaces.hairline)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (_selectionMode)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: BulkSelectBadge(
-                    selected: selected,
-                    onChanged: (_) => _toggleCustomerSelected(c.id),
-                  ),
-                ),
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: surfaces.chipFill,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  c.isFemale ? Icons.face_3_rounded : Icons.person_rounded,
-                  size: 18,
-                  color: surfaces.textTertiary,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  tx(c.name),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-                ),
-              ),
-              const SizedBox(width: 8),
-              _buildStatusBadge(c.isActive),
-            ],
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: surfaces.hairline)),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 10,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text(
-                  tx(c.phone),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                ),
-              ),
-              Text(
-                tx(AppStrings.cityLabel(c.city, lang)),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: surfaces.textSecondary),
-              ),
-              Text(
-                tx('${_d(c.totalOrders)} ${AppStrings.tr('orders_count_suffix', lang)}'),
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: RC.fg(Color(0xFFEA580C))),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              InkWell(
-                onTap: () async {
-                  final ok = await showSendCustomerNotificationDialog(
-                    context,
-                    api: widget.api,
-                    lang: _lang,
-                    preselectedIds: {c.id},
-                    preselectedLabel: '${c.name} ${c.phone}'.trim(),
-                  );
-                  if (ok && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(tx('ئاگاداری نێردرا — لە سندوقی ئەپی کڕیار دەردەکەوێت')),
-                        backgroundColor: RegaColors.emeraldDark,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_selectionMode)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: BulkSelectBadge(
+                        selected: selected,
+                        onChanged: (_) => _toggleCustomerSelected(c.id),
                       ),
-                    );
-                  }
-                },
-                borderRadius: BorderRadius.circular(8),
-                child: Tooltip(
-                  message: tx('ناردنی ئاگاداری'),
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(color: surfaces.chipFill, borderRadius: BorderRadius.circular(8)),
-                    child: Icon(Icons.notifications_active_outlined, size: 17, color: RC.fg(const Color(0xFF2563EB))),
+                    ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tx(c.name),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                            color: surfaces.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tx('#${_d(c.id)}'),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: surfaces.textTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  _buildStatusBadge(c.isActive),
+                ],
               ),
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: () => _showCustomerDetailsDialog(c),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(color: surfaces.chipFill, borderRadius: BorderRadius.circular(8)),
-                  child: Icon(Icons.visibility_outlined, size: 17, color: RC.fg(Color(0xFF475569))),
-                ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      tx(c.phone),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                    ),
+                  ),
+                  Text(
+                    tx('${_d(c.totalOrders)} ${AppStrings.tr('orders_count_suffix', lang)}'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      color: RC.fg(const Color(0xFFEA580C)),
+                    ),
+                  ),
+                  Text(
+                    tx(formatIqd(c.totalSpent, lang: lang)),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      color: surfaces.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    tx(c.registerDate),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: surfaces.textTertiary,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: () => _showAddCustomerDialog(existing: c),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(color: surfaces.chipFill, borderRadius: BorderRadius.circular(8)),
-                  child: Icon(Icons.edit_outlined, size: 17, color: RC.fg(Color(0xFF475569))),
-                ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  _buildActionBtn(
+                    icon: Icons.notifications_active_outlined,
+                    color: RC.fg(const Color(0xFF2563EB)),
+                    tooltip: tx('ناردنی ئاگاداری'),
+                    onTap: () async {
+                      final ok = await showSendCustomerNotificationDialog(
+                        context,
+                        api: widget.api,
+                        lang: _lang,
+                        preselectedIds: {c.id},
+                        preselectedLabel: '${c.name} ${c.phone}'.trim(),
+                      );
+                      if (ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(tx('ئاگاداری نێردرا — لە سندوقی ئەپی کڕیار دەردەکەوێت')),
+                            backgroundColor: RegaColors.emeraldDark,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  _buildActionBtn(
+                    icon: Icons.visibility_outlined,
+                    color: RC.fg(const Color(0xFF475569)),
+                    onTap: () => _showCustomerDetailsDialog(c),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildActionBtn(
+                    icon: Icons.edit_outlined,
+                    color: RC.fg(const Color(0xFF475569)),
+                    onTap: () => _showAddCustomerDialog(existing: c),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
         ),
       ),
     );
   }
 
-  // ============================================================================
-  // 4. MAIN CUSTOMERS TABLE CARD (Matching Screenshot)
-  // ============================================================================
+  Widget _buildActionBtn({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    String? tooltip,
+  }) {
+    final surfaces = AdminSurfaces.of(context);
+    final btn = InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(color: surfaces.chipFill, borderRadius: BorderRadius.circular(8)),
+        child: Icon(icon, size: 17, color: color),
+      ),
+    );
+    if (tooltip == null) return btn;
+    return Tooltip(message: tooltip, child: btn);
+  }
+
   Widget _buildCustomersTableCard(List<CustomerItem> list) {
-    // Show top 5 records for page 1
-    final pagedList = list.take(5).toList();
+    final pagedList = _pagedCustomers(list);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final totalPages = list.isEmpty ? 1 : ((list.length - 1) ~/ _pageSize) + 1;
+    final page = _currentPage.clamp(1, totalPages);
+    final surfaces = AdminSurfaces.of(context);
+
+    Widget emptyState() => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 40),
+          child: Center(
+            child: Text(
+              AppStrings.tr('no_customers', _lang),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: RC.fg(const Color(0xFF94A3B8)),
+              ),
+            ),
+          ),
+        );
 
     return Container(
-      decoration: BoxDecoration(
-        color: AdminSurfaces.of(context).card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AdminSurfaces.of(context).hairline),
-        boxShadow: [
-          BoxShadow(
-            color: RC.bg(Colors.black).withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: surfaces.cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              if (constraints.maxWidth < 720) {
+              if (constraints.maxWidth < 820) {
                 return Column(
                   children: [
-                    if (list.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 40),
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.people_outline_rounded, size: 40, color: RC.fg(Color(0xFFCBD5E1))),
-                              const SizedBox(height: 10),
-                              Text(
-                                AppStrings.tr('no_customers', _lang),
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: RC.fg(Color(0xFF94A3B8))),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else
-                      ...pagedList.map(_buildCustomerMobileCard),
+                    if (list.isEmpty) emptyState() else ...pagedList.map(_buildCustomerMobileCard),
                   ],
                 );
               }
-              final tableWidth = constraints.maxWidth > 940 ? constraints.maxWidth : 940.0;
+              final tableWidth = constraints.maxWidth > 1080 ? constraints.maxWidth : 1080.0;
               return Scrollbar(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -1529,57 +1760,41 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     width: tableWidth,
                     child: Column(
                       children: [
-                        // Table Headers
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                           decoration: BoxDecoration(
-                            color: AdminSurfaces.of(context).mutedFill,
+                            color: surfaces.mutedFill,
                             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                            border: Border(bottom: BorderSide(color: AdminSurfaces.of(context).hairline)),
+                            border: Border(bottom: BorderSide(color: surfaces.hairline)),
                           ),
                           child: Row(
                             children: [
-                              Expanded(flex: 3, child: Text(AppStrings.tr('col_customer', _lang), textAlign: TextAlign.start, style: _headerStyle)),
+                              Expanded(flex: 1, child: Text(AppStrings.tr('col_customer_id', _lang), style: _headerStyle)),
                               const SizedBox(width: 8),
-                              Expanded(flex: 3, child: Text(AppStrings.tr('col_mobile', _lang), textAlign: TextAlign.start, style: _headerStyle)),
+                              Expanded(flex: 3, child: Text(AppStrings.tr('col_customer', _lang), style: _headerStyle)),
                               const SizedBox(width: 8),
-                              Expanded(flex: 2, child: Text(AppStrings.tr('city', _lang), textAlign: TextAlign.start, style: _headerStyle)),
+                              Expanded(flex: 3, child: Text(AppStrings.tr('col_mobile', _lang), style: _headerStyle)),
                               const SizedBox(width: 8),
                               Expanded(flex: 2, child: Text(AppStrings.tr('col_total_orders', _lang), textAlign: TextAlign.center, style: _headerStyle)),
                               const SizedBox(width: 8),
-                              Expanded(flex: 3, child: Text(AppStrings.tr('col_register_date', _lang), textAlign: TextAlign.center, style: _headerStyle)),
+                              Expanded(flex: 3, child: Text(AppStrings.tr('col_total_spent', _lang), textAlign: TextAlign.center, style: _headerStyle)),
                               const SizedBox(width: 8),
                               Expanded(flex: 2, child: Text(AppStrings.tr('col_status', _lang), textAlign: TextAlign.center, style: _headerStyle)),
+                              const SizedBox(width: 8),
+                              Expanded(flex: 2, child: Text(AppStrings.tr('col_register_date', _lang), textAlign: TextAlign.center, style: _headerStyle)),
                               const SizedBox(width: 8),
                               SizedBox(width: 112, child: Text(AppStrings.tr('col_action', _lang), textAlign: TextAlign.end, style: _headerStyle)),
                             ],
                           ),
                         ),
-
-                        // Table Rows
                         if (list.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 40),
-                            child: Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.people_outline_rounded, size: 40, color: RC.fg(Color(0xFFCBD5E1))),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    AppStrings.tr('no_customers', _lang),
-                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: RC.fg(Color(0xFF94A3B8))),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
+                          emptyState()
                         else
                           ListView.separated(
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: pagedList.length,
-                            separatorBuilder: (_, _) => Divider(height: 1, color: AdminSurfaces.of(context).hairline),
+                            separatorBuilder: (_, _) => Divider(height: 1, color: surfaces.hairline),
                             itemBuilder: (context, index) {
                               final c = pagedList[index];
                               final selected = _selectedIds.contains(c.id);
@@ -1588,206 +1803,159 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                     ? RegaColors.orange.withValues(alpha: 0.08)
                                     : Colors.transparent,
                                 child: InkWell(
-                                  onTap: _selectionMode
-                                      ? () => _toggleCustomerSelected(c.id)
-                                      : null,
+                                  onTap: _selectionMode ? () => _toggleCustomerSelected(c.id) : null,
                                   child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                                child: Row(
-                                  children: [
-                                    if (_selectionMode)
-                                      Padding(
-                                        padding: const EdgeInsetsDirectional.only(end: 8),
-                                        child: BulkSelectBadge(
-                                          selected: selected,
-                                          onChanged: (_) => _toggleCustomerSelected(c.id),
-                                        ),
-                                      ),
-                                    // 1. Customer Name + Avatar
-                                    Expanded(
-                                      flex: 3,
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 28,
-                                            height: 28,
-                                            decoration: BoxDecoration(
-                                              color: AdminSurfaces.of(context).chipFill,
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: Icon(
-                                              c.isFemale ? Icons.face_3_rounded : Icons.person_rounded,
-                                              size: 16,
-                                              color: AdminSurfaces.of(context).textTertiary,
+                                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                                    child: Row(
+                                      children: [
+                                        if (_selectionMode)
+                                          Padding(
+                                            padding: const EdgeInsetsDirectional.only(end: 8),
+                                            child: BulkSelectBadge(
+                                              selected: selected,
+                                              onChanged: (_) => _toggleCustomerSelected(c.id),
                                             ),
                                           ),
-                                          const SizedBox(width: 8),
-                                          Flexible(
-                                            child: Text(
-                                              tx(c.name),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 12.5,
-                                                color: RC.fg(Color(0xFF1E293B)),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-
-                                    // 2. Phone
-                                    Expanded(
-                                      flex: 3,
-                                      child: Align(
-                                        alignment: AlignmentDirectional.centerStart,
-                                        child: Directionality(
-                                          textDirection: TextDirection.ltr,
+                                        Expanded(
+                                          flex: 1,
                                           child: Text(
-                                            tx(c.phone),
+                                            tx('#${_d(c.id)}'),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 12,
+                                              color: surfaces.textSecondary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 3,
+                                          child: Text(
+                                            tx(c.name),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 12.5,
+                                              color: surfaces.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 3,
+                                          child: Align(
+                                            alignment: AlignmentDirectional.centerStart,
+                                            child: Directionality(
+                                              textDirection: TextDirection.ltr,
+                                              child: Text(
+                                                tx(c.phone),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: surfaces.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Text(
+                                            tx(_d(c.totalOrders)),
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: surfaces.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 3,
+                                          child: Text(
+                                            tx(formatIqd(c.totalSpent, lang: _lang)),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w800,
+                                              color: surfaces.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Center(child: _buildStatusBadge(c.isActive)),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Text(
+                                            tx(c.registerDate),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w700,
-                                              color: AdminSurfaces.of(context).textPrimary,
+                                              color: surfaces.textSecondary,
                                             ),
                                           ),
                                         ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-
-                                    // 3. City
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text(
-                                        tx(AppStrings.cityLabel(c.city, _lang)),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.start,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: AdminSurfaces.of(context).textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-
-                                    // 4. Total Orders
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text(
-                                        tx('${c.totalOrders}'),
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: AdminSurfaces.of(context).textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-
-                                    // 5. Register Date
-                                    Expanded(
-                                      flex: 3,
-                                      child: Text(
-                                        tx(c.registerDate),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: AdminSurfaces.of(context).textSecondary,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-
-                                    // 6. Status
-                                    Expanded(
-                                      flex: 2,
-                                      child: Center(child: _buildStatusBadge(c.isActive)),
-                                    ),
-                                    const SizedBox(width: 8),
-
-                                    // 7. Actions [🔔] [👁] [✏️]
-                                    SizedBox(
-                                      width: 112,
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.end,
-                                        children: [
-                                          // Send Notification Button
-                                          InkWell(
-                                            onTap: () async {
-                                              final ok = await showSendCustomerNotificationDialog(
-                                                context,
-                                                api: widget.api,
-                                                lang: _lang,
-                                                preselectedIds: {c.id},
-                                                preselectedLabel: '${c.name} ${c.phone}'.trim(),
-                                              );
-                                              if (ok && context.mounted) {
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(tx('ئاگاداری نێردرا — لە سندوقی ئەپی کڕیار دەردەکەوێت')),
-                                                    backgroundColor: RegaColors.emeraldDark,
-                                                  ),
-                                                );
-                                              }
-                                            },
-                                            borderRadius: BorderRadius.circular(6),
-                                            child: Tooltip(
-                                              message: tx('ناردنی ئاگاداری'),
-                                              child: Container(
-                                                padding: const EdgeInsets.all(6),
-                                                decoration: BoxDecoration(
-                                                  color: AdminSurfaces.of(context).chipFill,
-                                                  borderRadius: BorderRadius.circular(6),
-                                                ),
-                                                child: Icon(Icons.notifications_active_outlined, size: 16, color: RC.fg(const Color(0xFF2563EB))),
+                                        const SizedBox(width: 8),
+                                        SizedBox(
+                                          width: 112,
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.end,
+                                            children: [
+                                              _buildActionBtn(
+                                                icon: Icons.notifications_active_outlined,
+                                                color: RC.fg(const Color(0xFF2563EB)),
+                                                tooltip: tx('ناردنی ئاگاداری'),
+                                                onTap: () async {
+                                                  final ok = await showSendCustomerNotificationDialog(
+                                                    context,
+                                                    api: widget.api,
+                                                    lang: _lang,
+                                                    preselectedIds: {c.id},
+                                                    preselectedLabel: '${c.name} ${c.phone}'.trim(),
+                                                  );
+                                                  if (ok && context.mounted) {
+                                                    ScaffoldMessenger.of(context).showSnackBar(
+                                                      SnackBar(
+                                                        content: Text(tx('ئاگاداری نێردرا — لە سندوقی ئەپی کڕیار دەردەکەوێت')),
+                                                        backgroundColor: RegaColors.emeraldDark,
+                                                      ),
+                                                    );
+                                                  }
+                                                },
                                               ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          // View Details Eye Button
-                                          InkWell(
-                                            onTap: () => _showCustomerDetailsDialog(c),
-                                            borderRadius: BorderRadius.circular(6),
-                                            child: Container(
-                                              padding: const EdgeInsets.all(6),
-                                              decoration: BoxDecoration(
-                                                color: AdminSurfaces.of(context).chipFill,
-                                                borderRadius: BorderRadius.circular(6),
+                                              const SizedBox(width: 6),
+                                              _buildActionBtn(
+                                                icon: Icons.visibility_outlined,
+                                                color: RC.fg(const Color(0xFF475569)),
+                                                onTap: () => _showCustomerDetailsDialog(c),
                                               ),
-                                              child: Icon(Icons.visibility_outlined, size: 16, color: RC.fg(Color(0xFF475569))),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          // Edit Button
-                                          InkWell(
-                                            onTap: () => _showAddCustomerDialog(existing: c),
-                                            borderRadius: BorderRadius.circular(6),
-                                            child: Container(
-                                              padding: const EdgeInsets.all(6),
-                                              decoration: BoxDecoration(
-                                                color: AdminSurfaces.of(context).chipFill,
-                                                borderRadius: BorderRadius.circular(6),
+                                              const SizedBox(width: 6),
+                                              _buildActionBtn(
+                                                icon: Icons.edit_outlined,
+                                                color: RC.fg(const Color(0xFF475569)),
+                                                onTap: () => _showAddCustomerDialog(existing: c),
                                               ),
-                                              child: Icon(Icons.edit_outlined, size: 16, color: RC.fg(Color(0xFF475569))),
-                                            ),
+                                            ],
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
                                   ),
                                 ),
                               );
@@ -1800,13 +1968,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
               );
             },
           ),
-
-          // Pagination Footer
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: AdminSurfaces.of(context).hairline)),
+              border: Border(top: BorderSide(color: surfaces.hairline)),
             ),
             child: Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -1815,14 +1981,17 @@ class _CustomersScreenState extends State<CustomersScreen> {
               runSpacing: 10,
               children: [
                 Text(
-                  AppStrings.trParams('showing_of', _lang, {'shown': _d(pagedList.length), 'total': _d(list.length), 'unit': AppStrings.tr('nav_customers', _lang)}),
+                  AppStrings.trParams('showing_of', _lang, {
+                    'shown': _d(pagedList.length),
+                    'total': _d(list.length),
+                    'unit': AppStrings.tr('nav_customers', _lang),
+                  }),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AdminSurfaces.of(context).textSecondary,
+                    color: surfaces.textSecondary,
                   ),
                 ),
-
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -1830,22 +1999,29 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     children: [
                       _buildPageNavBtn(
                         icon: isRtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
-                        onTap: () {},
+                        onTap: page > 1 ? () => _setPage(page - 1) : null,
                       ),
                       const SizedBox(width: 4),
-                      _buildPageNumberBtn(page: 1, active: _currentPage == 1),
-                      const SizedBox(width: 4),
-                      _buildPageNumberBtn(page: 2, active: _currentPage == 2),
-                      const SizedBox(width: 4),
-                      _buildPageNumberBtn(page: 3, active: _currentPage == 3),
-                      const SizedBox(width: 4),
-                      _buildPageNumberBtn(page: 4, active: _currentPage == 4),
-                      const SizedBox(width: 4),
-                      _buildPageNumberBtn(page: 5, active: _currentPage == 5),
-                      const SizedBox(width: 4),
+                      for (final p in _visiblePageNumbers(page, totalPages)) ...[
+                        if (p == -1)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(
+                              '…',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: surfaces.textTertiary,
+                              ),
+                            ),
+                          )
+                        else ...[
+                          _buildPageNumberBtn(page: p, active: page == p),
+                          const SizedBox(width: 4),
+                        ],
+                      ],
                       _buildPageNavBtn(
                         icon: isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
-                        onTap: () {},
+                        onTap: page < totalPages ? () => _setPage(page + 1) : null,
                       ),
                     ],
                   ),
@@ -1858,12 +2034,27 @@ class _CustomersScreenState extends State<CustomersScreen> {
     );
   }
 
+  List<int> _visiblePageNumbers(int current, int total) {
+    if (total <= 7) return [for (var i = 1; i <= total; i++) i];
+    final pages = <int>{1, total, current};
+    for (var i = current - 1; i <= current + 1; i++) {
+      if (i > 1 && i < total) pages.add(i);
+    }
+    final sorted = pages.toList()..sort();
+    final out = <int>[];
+    for (var i = 0; i < sorted.length; i++) {
+      if (i > 0 && sorted[i] - sorted[i - 1] > 1) out.add(-1);
+      out.add(sorted[i]);
+    }
+    return out;
+  }
+
   Widget _buildStatusBadge(bool isActive) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: isActive ? RC.bg(Color(0xFFDCFCE7)) : RC.bg(Color(0xFFFEE2E2)),
-        borderRadius: BorderRadius.circular(14),
+        color: isActive ? RC.bg(const Color(0xFFDCFCE7)) : RC.bg(const Color(0xFFFEE2E2)),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         tx(isActive ? AppStrings.tr('active', _lang) : AppStrings.tr('inactive', _lang)),
@@ -1872,7 +2063,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w800,
-          color: isActive ? RC.bg(Color(0xFF16A34A)) : RC.bg(Color(0xFFDC2626)),
+          color: isActive ? RC.bg(const Color(0xFF16A34A)) : RC.bg(const Color(0xFFDC2626)),
         ),
       ),
     );
@@ -1880,13 +2071,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   Widget _buildPageNumberBtn({required int page, required bool active}) {
     return InkWell(
-      onTap: () => setState(() => _currentPage = page),
+      onTap: () => _setPage(page),
       borderRadius: BorderRadius.circular(8),
       child: Container(
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: active ? RC.bg(Color(0xFF113E2E)) : Colors.transparent,
+          color: active ? RC.bg(const Color(0xFFEA580C)) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Center(
@@ -1903,19 +2094,23 @@ class _CustomersScreenState extends State<CustomersScreen> {
     );
   }
 
-  Widget _buildPageNavBtn({required IconData icon, required VoidCallback onTap}) {
+  Widget _buildPageNavBtn({required IconData icon, VoidCallback? onTap}) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
         width: 36,
         height: 36,
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.all(Radius.circular(8)),
         ),
         child: Center(
-          child: Icon(icon, size: 18, color: RC.fg(Color(0xFF94A3B8))),
+          child: Icon(
+            icon,
+            size: 18,
+            color: onTap == null ? RC.fg(const Color(0xFFCBD5E1)) : RC.fg(const Color(0xFF64748B)),
+          ),
         ),
       ),
     );

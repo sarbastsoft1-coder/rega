@@ -293,7 +293,7 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 subtitle: Text(
-                  tx('${online ? '🟢 ئۆنلاین' : '⚫ ئۆفلاین'} • ${u['phone'] ?? dp['phone'] ?? ''}'),
+                  tx('${online ? 'ئۆنلاین' : 'ئۆفلاین'} • ${u['phone'] ?? dp['phone'] ?? ''}'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -404,7 +404,7 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
             onPressed: () => Navigator.pop(ctx),
             child: Text(tx('داخستن'), style: const TextStyle(fontWeight: FontWeight.bold)),
           ),
-          ElevatedButton.icon(
+          ElevatedButton(
             onPressed: () async {
               final amount = int.tryParse(amountCtrl.text.trim()) ?? 0;
               if (amount <= 0) return;
@@ -424,8 +424,7 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
                 _showSnack(e.toString(), error: true);
               }
             },
-            icon: const Icon(Icons.task_alt_rounded, size: 18),
-            label: Text(tx('وەرگرتن و تۆمارکردن')),
+            child: Text(tx('وەرگرتن و تۆمارکردن')),
           ),
         ],
       ),
@@ -512,14 +511,14 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
                         DropdownMenuItem<int?>(
                           value: null,
                           child: Text(
-                            tx('❌ بەبێ شۆفێر (دیاری نەکراوە)'),
+                            tx('بەبێ شۆفێر (دیاری نەکراوە)'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         ..._drivers.map((d) {
                           final m = d as Map<String, dynamic>;
-                          final online = m['is_online'] == true ? '🟢 ئۆنلاین' : '⚪ ئۆفلاین';
+                          final online = m['is_online'] == true ? 'ئۆنلاین' : 'ئۆفلاین';
                           return DropdownMenuItem<int?>(
                             value: m['user_id'] as int?,
                             child: Text(
@@ -850,21 +849,11 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
     return '$m:$r';
   }
 
-  Widget _buildHubTab(IconData icon, String label, bool compact) {
-    if (compact) {
-      return Tab(
-        height: 40,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16),
-            const SizedBox(width: 6),
-            Text(label),
-          ],
-        ),
-      );
-    }
-    return Tab(icon: Icon(icon, size: 18), text: label);
+  Widget _buildHubTab(String label, bool compact) {
+    return Tab(
+      height: compact ? 40 : null,
+      text: label,
+    );
   }
 
   @override
@@ -907,13 +896,6 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  if (!isCompactBanner)
-                    Text(
-                      tx('بەستراوەتەوە بە ئەپی شۆفێران (rega_delivery) • ڕاداری چرکە بە چرکەی کەلار، ناردن، KYC و باڵانسی کاش'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12),
-                    ),
                 ],
               ),
             ),
@@ -924,29 +906,27 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
           spacing: 8,
           runSpacing: 8,
           children: [
-            ElevatedButton.icon(
+            ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: RC.fg(const Color(0xFF047857)),
                 padding: btnPadding,
               ),
               onPressed: () => _showQuickDeliverySettingsDialog(),
-              icon: const Icon(Icons.tune_rounded, size: 18),
-              label: Text(
+              child: Text(
                 tx('ڕێکخستنی نرخی گەیاندن'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            ElevatedButton.icon(
+            ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: RC.fg(const Color(0xFF047857)),
                 padding: btnPadding,
               ),
               onPressed: () => _tabController.animateTo(1),
-              icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-              label: Text(
+              child: Text(
                 tx('زیادکردنی شۆفێر'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -1026,10 +1006,10 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
                     labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
                     dividerColor: Colors.transparent,
                     tabs: [
-                      _buildHubTab(Icons.map_rounded, tx('نەخشەی ١ چرکەیی و ناردن (${_dispatchQueue.length})'), isCompactBanner),
-                      _buildHubTab(Icons.badge_rounded, tx('شۆفێران و بەڵگەنامەی KYC'), isCompactBanner),
-                      _buildHubTab(Icons.local_shipping_rounded, tx('هەموو گەیاندنەکان'), isCompactBanner),
-                      _buildHubTab(Icons.account_balance_wallet_rounded, tx('باڵانسی کاش (COD) و حەواڵە'), isCompactBanner),
+                      _buildHubTab(tx('نەخشەی ١ چرکەیی و ناردن (${_dispatchQueue.length})'), isCompactBanner),
+                      _buildHubTab(tx('شۆفێران و بەڵگەنامەی KYC'), isCompactBanner),
+                      _buildHubTab(tx('هەموو گەیاندنەکان'), isCompactBanner),
+                      _buildHubTab(tx('باڵانسی کاش (COD) و حەواڵە'), isCompactBanner),
                     ],
                   ),
                 ],
@@ -1064,188 +1044,665 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
     );
   }
 
-  Widget _buildLiveMapAndDispatchTab() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 980 && constraints.maxHeight >= 520;
-        final padH = AdminBreakpoints.pagePadH(context);
+  List<Map<String, dynamic>> _sortedRadarDrivers() {
+    final list = _radarDrivers.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    list.sort((a, b) {
+      final ao = a['is_online'] == true ? 0 : 1;
+      final bo = b['is_online'] == true ? 0 : 1;
+      return ao.compareTo(bo);
+    });
+    return list;
+  }
 
-        final (hubPolylines, hubMarkers) = _buildHubMapLayers();
-        final mapCard = Card(
-          clipBehavior: Clip.antiAlias,
-          child: RegaStandardMap(
+  String? _activeOrderRefForDriver(Map<String, dynamic> dm) {
+    final userId = dm['user_id'];
+    final driverId = dm['id'];
+    for (final raw in _radarSessions) {
+      final s = raw as Map<String, dynamic>;
+      final ref = (s['order_ref'] ?? s['order_number'] ?? '').toString();
+      if (ref.isEmpty) continue;
+      final drv = s['driver'] as Map<String, dynamic>?;
+      if (drv != null) {
+        if (drv['id'] == userId ||
+            drv['user_id'] == userId ||
+            drv['driver_profile_id'] == driverId) {
+          return ref;
+        }
+      }
+      if (s['driver_id'] == driverId || s['driver_user_id'] == userId) {
+        return ref;
+      }
+    }
+    return null;
+  }
+
+  String _formatDriverLastPing(Map<String, dynamic> dm) {
+    final raw = dm['last_ping_at']?.toString();
+    if (raw == null || raw.isEmpty) return '';
+    try {
+      final dt = DateTime.parse(raw).toLocal();
+      final h = dt.hour.toString().padLeft(2, '0');
+      final m = dt.minute.toString().padLeft(2, '0');
+      return tx('دوایین نوێکردنەوە: $h:$m');
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Widget _driverPresenceChip(bool online, AdminSurfaces surfaces) {
+    final fg = online ? RegaColors.emeraldDark : surfaces.textTertiary;
+    final bg = online ? surfaces.successSoft : surfaces.chipFill;
+  return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: fg.withValues(alpha: 0.28)),
+      ),
+      child: Text(
+        tx(online ? AppStrings.tr('active', widget.lang) : AppStrings.tr('inactive', widget.lang)),
+        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: fg),
+      ),
+    );
+  }
+
+  Widget _liveMapToolbarChip({
+    required String label,
+    required VoidCallback? onTap,
+    bool busy = false,
+    IconData? icon,
+  }) {
+    return Material(
+      color: AdminSurfaces.of(context).elevated.withValues(alpha: 0.94),
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: busy ? null : onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AdminSurfaces.of(context).hairline),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (busy)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else if (icon != null) ...[
+                Icon(icon, size: 16, color: AdminSurfaces.of(context).textSecondary),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                tx(label),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: AdminSurfaces.of(context).textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _focusDriverOnMap(Map<String, dynamic> dm) async {
+    final lat = (dm['current_lat'] as num?)?.toDouble() ?? (dm['lat'] as num?)?.toDouble();
+    final lng = (dm['current_lng'] as num?)?.toDouble() ?? (dm['lng'] as num?)?.toDouble();
+    if (lat == null || lng == null) return;
+    await _regaMapKey.currentState?.moveTo(LatLng(lat, lng), zoom: 16.2);
+  }
+
+  Future<void> _fitHubMapToMarkers() async {
+    final points = <LatLng>[];
+    for (final raw in _radarSessions) {
+      final s = raw as Map<String, dynamic>;
+      for (final key in ['store_lat', 'customer_lat', 'driver_lat']) {
+        final lat = (s[key] as num?)?.toDouble();
+        final lngKey = key.replaceAll('lat', 'lng');
+        final lng = (s[lngKey] as num?)?.toDouble();
+        if (lat != null && lng != null) points.add(LatLng(lat, lng));
+      }
+    }
+    for (final raw in _radarDrivers) {
+      final d = raw as Map<String, dynamic>;
+      final lat = (d['current_lat'] as num?)?.toDouble() ?? (d['lat'] as num?)?.toDouble();
+      final lng = (d['current_lng'] as num?)?.toDouble() ?? (d['lng'] as num?)?.toDouble();
+      if (lat != null && lng != null) points.add(LatLng(lat, lng));
+    }
+    if (points.isEmpty) {
+      await _regaMapKey.currentState?.moveTo(_hubMapCenter, zoom: 14.5);
+      return;
+    }
+    await _regaMapKey.currentState?.fitPoints(points);
+  }
+
+  Widget _buildLiveDriverTile(Map<String, dynamic> dm, AdminSurfaces surfaces) {
+    final user = dm['user'] as Map<String, dynamic>? ?? const {};
+    final online = dm['is_online'] == true;
+    final name = (user['name'] ?? dm['name'] ?? '').toString();
+    final code = (dm['driver_code'] ?? dm['code'] ?? '').toString();
+    final orderRef = _activeOrderRefForDriver(dm);
+    final lastPing = _formatDriverLastPing(dm);
+    final hasGps = (dm['current_lat'] ?? dm['lat']) != null;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: hasGps ? () => _focusDriverOnMap(dm) : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tx(name.isEmpty ? code : name),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                            color: surfaces.textPrimary,
+                          ),
+                        ),
+                        if (code.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            tx(code),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: surfaces.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _driverPresenceChip(online, surfaces),
+                ],
+              ),
+              if (orderRef != null && orderRef.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  tx('داواکاری: $orderRef'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: RegaColors.orange,
+                  ),
+                ),
+              ],
+              if (lastPing.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  tx(lastPing),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: surfaces.textTertiary),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDispatchQueueTile(Map<String, dynamic> o, AdminSurfaces surfaces) {
+    final status = o['status']?.toString() ?? 'pending';
+    final hasDriver = o['driver'] != null;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: surfaces.mutedFill,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: surfaces.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tx('${o['order_number']}'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w900, color: surfaces.textPrimary),
+                ),
+              ),
+              const SizedBox(width: 8),
+              StatusBadge(status: status, lang: widget.lang),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tx('${o['store']?['name_ku'] ?? '-'} → ${o['customer_name'] ?? '-'}'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: surfaces.textSecondary),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            tx('شۆفێر: ${o['driver']?['name'] ?? 'دیاری نەکراوە'}'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: surfaces.textTertiary),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: RegaColors.emeraldDark,
+                  side: const BorderSide(color: RegaColors.emeraldDark, width: 1.1),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => _showEditDeliveryOrderDialog(o),
+                child: Text(
+                  tx('دەستکاریکردنی هەموو بەشەکانی گەیاندن'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => _showAssignDriverDialog(o),
+                child: Text(tx(hasDriver ? 'گۆڕینی شۆفێر' : 'ناردنی شۆفێر')),
+              ),
+              if (hasDriver && (status == 'preparing' || status == 'ready'))
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  onPressed: () async {
+                    await widget.api.updateOrderStatus(o['id'] as int, 'picked_up');
+                    _load(silent: true);
+                  },
+                  child: Text(tx('کاڵا هەڵگیرا (Picked up)')),
+                ),
+              if (hasDriver && status != 'on_the_way' && status != 'arrived_customer' && status != 'delivered')
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  onPressed: () async {
+                    await widget.api.updateOrderStatus(o['id'] as int, 'on_the_way');
+                    _load(silent: true);
+                  },
+                  child: Text(tx('بەڕێکەوت بۆ کڕیار')),
+                ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: RegaColors.emeraldDark,
+                  foregroundColor: RC.fg(Colors.white),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => _completeDelivery(o),
+                child: Text(tx('تەواوکردنی گەیاندن')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveTrackingSidePanel({
+    required AdminSurfaces surfaces,
+    required bool expandVertically,
+    ScrollController? scrollController,
+    bool sheetChrome = false,
+  }) {
+    final drivers = _sortedRadarDrivers();
+    final onlineCount = drivers.where((d) => d['is_online'] == true).length;
+
+    final driverSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tx('شۆفێرانی زیندوو ($onlineCount)'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: surfaces.textPrimary),
+                ),
+              ),
+              Text(
+                tx('تیک #$_radarTicks'),
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: surfaces.textTertiary),
+              ),
+            ],
+          ),
+        ),
+        if (drivers.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+            child: Text(
+              tx('هیچ شۆفێرێک لە ڕاداردا نییە'),
+              style: TextStyle(color: surfaces.textSecondary, fontSize: 12.5),
+            ),
+          )
+        else
+          ...drivers.map(
+            (d) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildLiveDriverTile(d, surfaces),
+                Divider(height: 1, color: surfaces.hairline),
+              ],
+            ),
+          ),
+      ],
+    );
+
+    final dispatchSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tx('ڕیزی ناردن و گەیاندن (${_dispatchQueue.length})'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: surfaces.textPrimary),
+                ),
+              ),
+              Text(
+                tx('بێ شۆفێر: ${_kpis['unassigned_ready_orders'] ?? 0}'),
+                style: const TextStyle(color: RegaColors.orange, fontWeight: FontWeight.w800, fontSize: 11.5),
+              ),
+            ],
+          ),
+        ),
+        if (_dispatchQueue.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
+            child: Text(
+              tx('هیچ گەیاندنێکی چالاک لەم چرکەیەدا نییە'),
+              style: TextStyle(color: surfaces.textSecondary, fontSize: 12.5),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
+            child: Column(
+              children: [
+                for (var i = 0; i < _dispatchQueue.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  _buildDispatchQueueTile(_dispatchQueue[i] as Map<String, dynamic>, surfaces),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+
+    final body = ListView(
+      controller: scrollController,
+      padding: EdgeInsets.zero,
+      physics: expandVertically ? null : const NeverScrollableScrollPhysics(),
+      shrinkWrap: !expandVertically,
+      children: [
+        driverSection,
+        Divider(height: 1, thickness: 1, color: surfaces.border),
+        dispatchSection,
+      ],
+    );
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: sheetChrome
+          ? BoxDecoration(
+              color: surfaces.card,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+              border: Border.all(color: surfaces.hairline),
+              boxShadow: [
+                BoxShadow(
+                  color: surfaces.shadow,
+                  blurRadius: 14,
+                  offset: const Offset(0, -4),
+                ),
+              ],
+            )
+          : surfaces.cardDecoration(radius: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (sheetChrome)
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 8, bottom: 4),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: surfaces.textTertiary.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+          if (expandVertically) Expanded(child: body) else body,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveMapStack({
+    required List<Polyline> polylines,
+    required List<Marker> markers,
+    required bool isPhone,
+  }) {
+    final surfaces = AdminSurfaces.of(context);
+    final onlineCount = _sortedRadarDrivers().where((d) => d['is_online'] == true).length;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          RegaStandardMap(
             key: _regaMapKey,
             center: _hubMapCenter,
             zoom: 14.5,
             showCustomerControls: true,
-            polylines: hubPolylines,
-            markers: hubMarkers,
+            topControlsOffset: isPhone ? 54 : 58,
+            bottomControlsOffset: 20,
+            polylines: polylines,
+            markers: markers,
           ),
-        );
-
-        final queueList = _dispatchQueue.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Text(
-                    tx('هیچ گەیاندنێکی چالاک لەم چرکەیەدا نییە'),
-                    textAlign: TextAlign.center,
+          Positioned(
+            top: 10,
+            left: 10,
+            right: 10,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      _liveMapToolbarChip(
+                        label: 'LIVE • $onlineCount ${AppStrings.tr('active', widget.lang)}',
+                        onTap: null,
+                      ),
+                      _liveMapToolbarChip(
+                        label: '#$_radarTicks',
+                        onTap: null,
+                      ),
+                    ],
                   ),
                 ),
-              )
-            : ListView.separated(
-                padding: const EdgeInsets.all(12),
-                shrinkWrap: !isWide,
-                physics: isWide ? null : const NeverScrollableScrollPhysics(),
-                itemCount: _dispatchQueue.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (_, idx) {
-                  final o = _dispatchQueue[idx] as Map<String, dynamic>;
-                  final status = o['status']?.toString() ?? 'pending';
-                  final hasDriver = o['driver'] != null;
-                  return Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: RC.bg(Colors.grey).withValues(alpha: 0.22)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                tx('${o['order_number']}'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w900),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            StatusBadge(status: status, lang: widget.lang),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          tx('🏪 ${o['store']?['name_ku'] ?? '-'}  →  👤 ${o['customer_name'] ?? '-'}'),
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          tx('🛵 شۆفێر: ${o['driver']?['name'] ?? 'دیاری نەکراوە'}'),
-                          style: TextStyle(fontSize: 12, color: RC.fg(Colors.grey.shade600)),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: RegaColors.emeraldDark,
-                                side: const BorderSide(color: RegaColors.emeraldDark, width: 1.2),
-                              ),
-                              onPressed: () => _showEditDeliveryOrderDialog(o),
-                              icon: const Icon(Icons.edit_note_rounded, size: 16),
-                              label: Text(
-                                tx('دەستکاریکردنی هەموو بەشەکانی گەیاندن'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: () => _showAssignDriverDialog(o),
-                              icon: const Icon(Icons.two_wheeler_rounded, size: 15),
-                              label: Text(tx(hasDriver ? 'گۆڕینی شۆفێر' : 'ناردنی شۆفێر')),
-                            ),
-                            if (hasDriver && (status == 'preparing' || status == 'ready'))
-                              OutlinedButton(
-                                onPressed: () async {
-                                  await widget.api.updateOrderStatus(o['id'] as int, 'picked_up');
-                                  _load(silent: true);
-                                },
-                                child: Text(tx('کاڵا هەڵگیرا (Picked up)')),
-                              ),
-                            if (hasDriver && status != 'on_the_way' && status != 'arrived_customer' && status != 'delivered')
-                              OutlinedButton(
-                                onPressed: () async {
-                                  await widget.api.updateOrderStatus(o['id'] as int, 'on_the_way');
-                                  _load(silent: true);
-                                },
-                                child: Text(tx('بەڕێکەوت بۆ کڕیار')),
-                              ),
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: RegaColors.emeraldDark,
-                                foregroundColor: RC.fg(Colors.white),
-                              ),
-                              onPressed: () => _completeDelivery(o),
-                              icon: const Icon(Icons.check_circle_rounded, size: 15),
-                              label: Text(tx('تەواوکردنی گەیاندن')),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              );
-
-        final queuePanel = Card(
-          child: Column(
-            mainAxisSize: isWide ? MainAxisSize.max : MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        tx('ڕیزی ناردن و گەیاندن (${_dispatchQueue.length})'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      tx('بێ شۆفێر: ${_kpis['unassigned_ready_orders'] ?? 0}'),
-                      style: const TextStyle(color: RegaColors.orange, fontWeight: FontWeight.w800, fontSize: 12),
-                    ),
+                _liveMapToolbarChip(
+                  label: 'نوێکردنەوە',
+                  icon: Icons.refresh_rounded,
+                  onTap: () {
+                    _fetchLiveRadarTick();
+                    _load(silent: true);
+                  },
+                ),
+                const SizedBox(width: 6),
+                _liveMapToolbarChip(
+                  label: 'گونجاندن',
+                  icon: Icons.crop_free_rounded,
+                  onTap: _fitHubMapToMarkers,
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [
+                    surfaces.shadow.withValues(alpha: 0.08),
+                    Colors.transparent,
                   ],
                 ),
               ),
-              const Divider(height: 1),
-              if (isWide)
-                Expanded(child: queueList)
-              else
-                queueList,
-            ],
+              child: const SizedBox(height: 28),
+            ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveMapAndDispatchTab() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final surfaces = AdminSurfaces.of(context);
+        final w = constraints.maxWidth;
+        final h = constraints.maxHeight;
+        final padH = AdminBreakpoints.pagePadH(context);
+        final isPhone = w < AdminBreakpoints.phone;
+        final isWide = w >= AdminBreakpoints.tablet && h >= 520;
+
+        final (hubPolylines, hubMarkers) = _buildHubMapLayers();
+        final mapStack = _buildLiveMapStack(
+          polylines: hubPolylines,
+          markers: hubMarkers,
+          isPhone: isPhone,
+        );
+
+        final sidePanel = _buildLiveTrackingSidePanel(
+          surfaces: surfaces,
+          expandVertically: isWide,
         );
 
         if (isWide) {
           return Padding(
             padding: EdgeInsets.fromLTRB(padH, 6, padH, 20),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 6, child: mapCard),
-                const SizedBox(width: 16),
-                Expanded(flex: 5, child: queuePanel),
+                Expanded(
+                  flex: 7,
+                  child: DecoratedBox(
+                    decoration: surfaces.cardDecoration(radius: 16),
+                    child: mapStack,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                SizedBox(
+                  width: math.min(400.0, w * 0.34),
+                  child: sidePanel,
+                ),
               ],
             ),
           );
         }
 
-        final mobileMapH = math.min(320.0, math.max(220.0, MediaQuery.sizeOf(context).height * 0.36));
-        return ListView(
-          padding: EdgeInsets.fromLTRB(padH, 6, padH, 24),
-          children: [
-            SizedBox(height: mobileMapH, child: mapCard),
-            const SizedBox(height: 12),
-            queuePanel,
-          ],
+        if (isPhone) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(padH, 6, padH, 8),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: surfaces.cardDecoration(radius: 16),
+                    child: mapStack,
+                  ),
+                ),
+                DraggableScrollableSheet(
+                  initialChildSize: 0.30,
+                  minChildSize: 0.22,
+                  maxChildSize: 0.86,
+                  builder: (ctx, scrollController) {
+                    return _buildLiveTrackingSidePanel(
+                      surfaces: surfaces,
+                      expandVertically: true,
+                      scrollController: scrollController,
+                      sheetChrome: true,
+                    );
+                  },
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(padH, 6, padH, 20),
+          child: Column(
+            children: [
+              Expanded(
+                flex: 11,
+                child: DecoratedBox(
+                  decoration: surfaces.cardDecoration(radius: 16),
+                  child: mapStack,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                flex: 9,
+                child: sidePanel,
+              ),
+            ],
+          ),
         );
       },
     );
@@ -1348,8 +1805,8 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
                           color: isOnline ? RegaColors.emeraldDark : RC.bg(Colors.grey),
                         ),
                       );
-                      final titleText = tx('${u?['name'] ?? ''} (${dp['driver_code'] ?? ''})  •  📞 ${u?['phone'] ?? ''}');
-                      final subtitleText = tx('🏍️ ${dp['motor_type'] ?? ''} (${dp['plate_number'] ?? ''})  •  📦 ${dp['total_deliveries'] ?? 0} گەیاندن  •  جزدان: ${formatIqd(dp['wallet_balance'] as num?, lang: widget.lang)}');
+                      final titleText = tx('${u?['name'] ?? ''} (${dp['driver_code'] ?? ''})  •  ${u?['phone'] ?? ''}');
+                      final subtitleText = tx('${dp['motor_type'] ?? ''} (${dp['plate_number'] ?? ''})  •  ${dp['total_deliveries'] ?? 0} گەیاندن  •  جزدان: ${formatIqd(dp['wallet_balance'] as num?, lang: widget.lang)}');
                       final codText = tx('کاشی COD: ${formatIqd(dp['cash_collected_hand'] as num?, lang: widget.lang)}');
 
                       if (compact) {
@@ -1400,10 +1857,9 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
                                     codText,
                                     style: const TextStyle(fontWeight: FontWeight.w900, color: RegaColors.crimson),
                                   ),
-                                  ElevatedButton.icon(
+                                  ElevatedButton(
                                     onPressed: () => _showSettleDriverCodDialog(dp),
-                                    icon: const Icon(Icons.currency_exchange_rounded, size: 16),
-                                    label: Text(tx('پاکتاوی COD')),
+                                    child: Text(tx('پاکتاوی COD')),
                                   ),
                                 ],
                               ),
@@ -1440,10 +1896,9 @@ class _DeliveryPartScreenState extends State<DeliveryPartScreen> with SingleTick
                                 ),
                               ],
                             ),
-                            ElevatedButton.icon(
+                            ElevatedButton(
                               onPressed: () => _showSettleDriverCodDialog(dp),
-                              icon: const Icon(Icons.currency_exchange_rounded, size: 16),
-                              label: Text(tx('پاکتاوی COD')),
+                              child: Text(tx('پاکتاوی COD')),
                             ),
                           ],
                         ),
