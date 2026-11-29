@@ -398,6 +398,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: _buildStatCard(
                 title: AppStrings.tr('dash_stat_orders', widget.lang),
                 value: _totalOrders,
+                icon: Icons.receipt_long_rounded,
+                iconBg: RC.bg(const Color(0xFFDCFCE7)),
+                iconColor: RC.fg(const Color(0xFF16A34A)),
                 onTap: () => widget.onNavigateTab(2),
               ),
             ),
@@ -406,6 +409,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: _buildStatCard(
                 title: AppStrings.tr('dash_stat_customers', widget.lang),
                 value: _totalCustomers,
+                icon: Icons.groups_rounded,
+                iconBg: RC.bg(const Color(0xFFE0F2FE)),
+                iconColor: RC.fg(const Color(0xFF0284C7)),
                 onTap: () => widget.onNavigateTab(4),
               ),
             ),
@@ -414,6 +420,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: _buildStatCard(
                 title: AppStrings.tr('dash_stat_vendors', widget.lang),
                 value: _totalVendors,
+                icon: Icons.storefront_rounded,
+                iconBg: RC.bg(const Color(0xFFF3E8FF)),
+                iconColor: RC.fg(const Color(0xFF9333EA)),
                 onTap: () => widget.onNavigateTab(6),
               ),
             ),
@@ -422,6 +431,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: _buildStatCard(
                 title: AppStrings.tr('dash_stat_drivers', widget.lang),
                 value: _totalDrivers,
+                icon: Icons.delivery_dining_rounded,
+                iconBg: RC.bg(const Color(0xFFFFF7ED)),
+                iconColor: RC.fg(const Color(0xFFEA580C)),
                 onTap: () => widget.onNavigateTab(3),
               ),
             ),
@@ -430,6 +442,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: _buildStatCard(
                 title: AppStrings.tr('dash_stat_revenue', widget.lang),
                 value: _totalRevenue,
+                icon: Icons.payments_rounded,
+                iconBg: RC.bg(const Color(0xFFFEF3C7)),
+                iconColor: RC.fg(const Color(0xFFD97706)),
                 onTap: () => widget.onNavigateTab(8),
               ),
             ),
@@ -442,6 +457,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildStatCard({
     required String title,
     required String value,
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+    String? trend,
     VoidCallback? onTap,
   }) {
     return AdminKpiTile(
