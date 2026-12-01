@@ -79,7 +79,7 @@ mixin _SupportSettingsScreenUiCards on _SupportSettingsScreenStateAccess {
               border: Border.all(color: RC.bg(Color(0xFFF59E0B)).withValues(alpha: 0.35)),
             ),
             child: Text(
-              tx('ئەم ژمارانە پیشان دەدرێن بۆ کڕیار / شۆفێر / فرۆشیار کاتێک هەژمارەکەیان مسدود دەکەیت، و هەروەها لە دیالۆگی تۆمارکردنی فرۆشگای نوێ لە ئەپی فرۆشیار (WhatsApp / Telegram / تەلەفۆن).'),
+              tx('ئەم ژمارانە پیشان دەدرێن بۆ کڕیار / شۆفێر / فرۆشیار کاتێک هەژمارەکەیان بلۆک دەکەیت، و هەروەها لە دیالۆگی تۆمارکردنی فرۆشگای نوێ لە ئەپی فرۆشیار (WhatsApp / Telegram / تەلەفۆن).'),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.4, color: RC.fg(Color(0xFF92400E))),
             ),
           ),

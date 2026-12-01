@@ -1,38 +1,43 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 
-/// Mapbox raster styles for flutter_map (Static Tiles API).
+/// Map tiles for flutter_map.
 ///
-/// Override at build time with:
+/// Uses free Carto/ESRI rasters by default so maps stay visible even when a
+/// Mapbox token is missing/expired. Optionally pass a working token:
 /// `--dart-define=MAPBOX_TOKEN=pk....`
 ///
 /// Notes:
 /// - Studio style `mirnatv33/cmwax4kdy002501sc2w31byoj` is Mapbox **Standard**
 ///   (empty classic raster tiles) — do not use it with flutter_map.
 /// - Stock classic styles (`streets-v12`, `outdoors-v12`, `satellite-streets-v12`)
-///   render current Kalar / Iraq detail via the Static Tiles API.
-/// - Always request **512** tiles + [zoomOffset] -1 when the token is set.
+///   work with the Static Tiles API when [accessToken] is valid.
 enum MapboxStyle { streets, dark, outdoors, satellite }
 
 class MapboxTiles {
-  /// Pass at build time: `--dart-define=MAPBOX_TOKEN=pk....`
-  /// Empty default → OSM/ESRI fallback tiles (no secret in the binary).
+  /// Optional Mapbox public token. Empty = use free raster basemaps.
   static const String accessToken = String.fromEnvironment(
     'MAPBOX_TOKEN',
     defaultValue: '',
   );
 
-  /// Studio Standard style — use with mapbox_maps_flutter MapWidget.
+  /// Studio Standard style — use with mapbox_maps_flutter (MapWidget),
+  /// not with flutter_map raster TileLayer (returns empty PNGs there).
   static const String customStandardStylePath =
       'mirnatv33/cmwax4kdy002501sc2w31byoj';
 
+  /// Full style URI for Mapbox Maps SDK / GL JS.
   static const String customStandardStyleUri =
       'mapbox://styles/$customStandardStylePath';
 
-  static bool get hasToken => accessToken.isNotEmpty;
+  static bool get hasToken => accessToken.trim().isNotEmpty;
 
-  static const String _osmStreets =
-      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  /// Carto Voyager — free, CORS-friendly streets basemap for Flutter web.
+  static const String _cartoStreets =
+      'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
+  static const String _cartoDark =
+      'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png';
+  /// ESRI World Imagery — free satellite fallback.
   static const String _esriSatellite =
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 
@@ -45,15 +50,17 @@ class MapboxTiles {
     };
   }
 
+  static String freeUrl(MapboxStyle style) {
+    return switch (style) {
+      MapboxStyle.satellite => _esriSatellite,
+      MapboxStyle.dark => _cartoDark,
+      MapboxStyle.outdoors => _cartoStreets,
+      MapboxStyle.streets => _cartoStreets,
+    };
+  }
+
   static String url(MapboxStyle style) {
-    if (!hasToken) {
-      return switch (style) {
-        MapboxStyle.satellite => _esriSatellite,
-        MapboxStyle.dark => _osmStreets,
-        MapboxStyle.outdoors => _osmStreets,
-        MapboxStyle.streets => _osmStreets,
-      };
-    }
+    if (!hasToken) return freeUrl(style);
     final path = _stylePath(style);
     return 'https://api.mapbox.com/styles/v1/$path/tiles/512/{z}/{x}/{y}@2x'
         '?access_token=$accessToken';
@@ -70,7 +77,8 @@ class MapboxTiles {
     return TileLayer(
       key: key ?? ValueKey('${style}_$hasToken'),
       urlTemplate: url(style),
-      fallbackUrl: url(fallbackStyle),
+      // Always fall back to free tiles — never to another Mapbox URL that can 401.
+      fallbackUrl: freeUrl(style == MapboxStyle.satellite ? style : fallbackStyle),
       userAgentPackageName: userAgentPackageName,
       tileDimension: useMapboxSizing ? 512 : 256,
       zoomOffset: useMapboxSizing ? -1 : 0,

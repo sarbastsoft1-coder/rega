@@ -702,6 +702,53 @@ class RegaEcosystemApiTest extends TestCase
         ])->assertUnauthorized();
     }
 
+    public function test_customer_whatsapp_otp_login_find_or_create(): void
+    {
+        if (! config('app.debug')) {
+            $this->markTestSkipped('APP_DEBUG required for WhatsApp OTP debug fallback without Meta token.');
+        }
+
+        // Existing seeded customer
+        $existingPhone = '07703331122';
+        $req1 = $this->postJson('/api/v1/auth/request-otp', [
+            'phone' => $existingPhone,
+        ])->assertOk()
+            ->assertJsonPath('success', true);
+
+        $otp1 = $req1->json('data.debug_otp');
+        $this->assertNotEmpty($otp1);
+
+        $this->postJson('/api/v1/auth/verify-otp', [
+            'phone' => $existingPhone,
+            'code' => $otp1,
+        ])->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.user.phone', $existingPhone)
+            ->assertJsonStructure(['data' => ['token', 'user']]);
+
+        Cache::flush();
+
+        // New customer auto-created on verify
+        $newPhone = '07709998877';
+        $req2 = $this->postJson('/api/v1/auth/request-otp', [
+            'phone' => $newPhone,
+        ])->assertOk()
+            ->assertJsonPath('success', true);
+
+        $otp2 = $req2->json('data.debug_otp');
+        $this->assertNotEmpty($otp2);
+
+        $this->postJson('/api/v1/auth/verify-otp', [
+            'phone' => $newPhone,
+            'code' => $otp2,
+            'name' => 'کڕیاری تاقیکردنەوە',
+        ])->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.user.phone', $newPhone)
+            ->assertJsonPath('data.user.name', 'کڕیاری تاقیکردنەوە')
+            ->assertJsonPath('data.user.role', 'customer');
+    }
+
     public function test_vendor_product_lands_on_same_store_for_admin_and_customer(): void
     {
         $adminToken = $this->postJson('/api/v1/auth/login', [

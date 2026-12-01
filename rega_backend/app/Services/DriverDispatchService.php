@@ -58,6 +58,8 @@ class DriverDispatchService
 
             $excludeDriverIds = array_values(array_unique(array_map('intval', $excludeDriverIds)));
 
+            $scheduleService = app(DriverScheduleService::class);
+
             $drivers = DriverProfile::query()
                 ->where('is_online', true)
                 ->where('is_verified', true)
@@ -65,9 +67,12 @@ class DriverDispatchService
                 ->whereNotNull('current_lng')
                 ->where('last_ping_at', '>=', now()->subMinutes(self::PING_FRESHNESS_MINUTES))
                 ->when($excludeDriverIds !== [], fn ($q) => $q->whereNotIn('user_id', $excludeDriverIds))
-                ->with('user')
+                ->with(['user', 'schedules'])
                 ->get()
-                ->filter(fn (DriverProfile $profile) => $profile->user !== null);
+                ->filter(function (DriverProfile $profile) use ($scheduleService) {
+                    return $profile->user !== null
+                        && $scheduleService->isWithinWorkingHours($profile);
+                });
 
             if ($drivers->isEmpty()) {
                 return [

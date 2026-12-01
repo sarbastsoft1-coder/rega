@@ -612,6 +612,20 @@ class ApiClient {
     return res['data'] as Map<String, dynamic>? ?? {};
   }
 
+  Future<Map<String, dynamic>> getDriverSchedule(int driverProfileId) async {
+    final res = await _send('GET', '/admin/drivers/$driverProfileId/schedule');
+    return res['data'] as Map<String, dynamic>? ?? {};
+  }
+
+  Future<Map<String, dynamic>> updateDriverSchedule(
+    int driverProfileId,
+    List<Map<String, dynamic>> days,
+  ) async {
+    return _send('PUT', '/admin/drivers/$driverProfileId/schedule', body: {
+      'days': days,
+    });
+  }
+
   MediaType? _mediaTypeForName(String filename) {
     final lower = filename.toLowerCase();
     if (lower.endsWith('.png')) return MediaType('image', 'png');

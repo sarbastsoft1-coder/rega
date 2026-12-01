@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../map/mapbox_tiles.dart';
@@ -70,12 +72,38 @@ class _VendorLocationPickerSheetState
     if (_locating) return;
     setState(() => _locating = true);
     try {
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) return;
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      if (perm != LocationPermission.always &&
+          perm != LocationPermission.whileInUse) {
+        return;
+      }
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: kIsWeb
+            ? WebSettings(
+                accuracy: LocationAccuracy.best,
+                maximumAge: Duration.zero,
+                timeLimit: const Duration(seconds: 8),
+              )
+            : const LocationSettings(
+                accuracy: LocationAccuracy.best,
+                timeLimit: Duration(seconds: 8),
+              ),
+      );
+      if (!mounted) return;
+      final target = LatLng(pos.latitude, pos.longitude);
       _applying = true;
-      setState(() => _pinned = widget.initial);
-      _mapCtrl.move(widget.initial, 16.2);
+      setState(() => _pinned = target);
+      _mapCtrl.move(target, 16.2);
       Future<void>.delayed(const Duration(milliseconds: 250), () {
         _applying = false;
       });
+    } catch (_) {
+      // Keep current pin if GPS fails.
     } finally {
       if (mounted) setState(() => _locating = false);
     }

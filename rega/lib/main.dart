@@ -372,6 +372,9 @@ class _MainScreenState extends State<MainScreen> {
   late TextEditingController _confirmPasswordCtrl;
   bool _isAccountRenewal = false;
   int _accountRenewalStep = 0;
+  /// Login via WhatsApp OTP: 0 = phone, 1 = enter code from WhatsApp.
+  int _loginOtpStep = 0;
+  bool _whatsappOtpBusy = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
@@ -9884,7 +9887,11 @@ class _MainScreenState extends State<MainScreen> {
                 // Register Tab
                 Expanded(
                   child: GestureDetector(
-                    onTap: () => setState(() => _isLoginMode = false),
+                    onTap: () => setState(() {
+                      _isLoginMode = false;
+                      _loginOtpStep = 0;
+                      _otpCtrl.clear();
+                    }),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
@@ -9906,7 +9913,11 @@ class _MainScreenState extends State<MainScreen> {
                 // Login Tab
                 Expanded(
                   child: GestureDetector(
-                    onTap: () => setState(() => _isLoginMode = true),
+                    onTap: () => setState(() {
+                      _isLoginMode = true;
+                      _loginOtpStep = 0;
+                      _otpCtrl.clear();
+                    }),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
@@ -9976,6 +9987,21 @@ class _MainScreenState extends State<MainScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
+                ] else if (_isLoginMode) ...[
+                  Text(
+                    _t(_loginOtpStep == 0
+                        ? 'ژمارەی تەلەفۆن بنووسە — کۆد بۆ واتسئاپ دەنێردرێت'
+                        : 'کۆدی واتسئاپ لێرە بلکێنە یان بنووسە'),
+                    textAlign: _profileLtr ? TextAlign.left : TextAlign.right,
+                    style: TextStyle(
+                      fontFamily: 'NotoKufiArabic',
+                      fontSize: 12.5,
+                      color: RC.fg(Colors.black54),
+                      fontWeight: FontWeight.w600,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                 ],
 
                 // Form Fields
@@ -9995,32 +10021,40 @@ class _MainScreenState extends State<MainScreen> {
                       style: TextStyle(fontFamily: 'NotoKufiArabic', fontSize: 11.5, color: RC.fg(Colors.black45)),
                     ),
                   ],
-                ] else ...[
-                  if (!_isLoginMode) ...[
-                    _buildCustomField('ناوی تەواو', _nameCtrl, Icons.person_outline),
-                    const SizedBox(height: 12),
+                ] else if (_isLoginMode) ...[
+                  if (_loginOtpStep == 0)
+                    _buildCustomField('ژمارەی تەلەفۆن', _phoneCtrl, Icons.phone_android_outlined, keyboardType: TextInputType.phone)
+                  else ...[
+                    _buildCustomField('کۆدی پشتڕاستکردنەوە', _otpCtrl, Icons.pin_outlined, keyboardType: TextInputType.number),
+                    const SizedBox(height: 8),
+                    Text(
+                      _t('کۆدەکە بۆ ١٠ خولەک کار دەکات.'),
+                      textAlign: _profileLtr ? TextAlign.left : TextAlign.right,
+                      style: TextStyle(fontFamily: 'NotoKufiArabic', fontSize: 11.5, color: RC.fg(Colors.black45)),
+                    ),
                   ],
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: _profileLtr ? Alignment.centerLeft : Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _whatsappOtpBusy ? null : _startAccountRenewal,
+                      style: TextButton.styleFrom(
+                        foregroundColor: RC.bg(Color(0xFFB45309)),
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        _t('وشەی نهێنیم لەبیر چوو؟'),
+                        style: TextStyle(fontFamily: 'NotoKufiArabic', fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  _buildCustomField('ناوی تەواو', _nameCtrl, Icons.person_outline),
+                  const SizedBox(height: 12),
                   _buildCustomField('ژمارەی تەلەفۆن', _phoneCtrl, Icons.phone_android_outlined, keyboardType: TextInputType.phone),
                   const SizedBox(height: 12),
                   _buildCustomField('وشەی نهێنی', _passwordCtrl, Icons.lock_outline, isPassword: true),
-                  if (_isLoginMode) ...[
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: _profileLtr ? Alignment.centerLeft : Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _startAccountRenewal,
-                        style: TextButton.styleFrom(
-                          foregroundColor: RC.bg(Color(0xFFB45309)),
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: Text(
-                          _t('وشەی نهێنیم لەبیر چوو؟'),
-                          style: TextStyle(fontFamily: 'NotoKufiArabic', fontWeight: FontWeight.bold, fontSize: 13),
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
 
                 const SizedBox(height: 24),
@@ -10036,38 +10070,31 @@ class _MainScreenState extends State<MainScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       elevation: 0,
                     ),
-                    onPressed: _isAccountRenewal
-                        ? (_accountRenewalStep == 0 ? _requestPasswordResetOtp : _confirmPasswordReset)
-                        : () async {
-                      UserProfile profile;
-                      if (_isLoginMode) {
-                        profile = UserProfile(
-                          name: _nameCtrl.text.trim().isEmpty ? _phoneCtrl.text.trim() : _nameCtrl.text.trim(),
-                          phone: _phoneCtrl.text.trim(),
-                          email: '',
-                          address: _deliveryDisplayLabel,
-                        );
-                      } else {
-                        profile = UserProfile(
-                          name: _nameCtrl.text.trim(),
-                          phone: _phoneCtrl.text.trim(),
-                          email: '',
-                          address: _deliveryDisplayLabel,
-                        );
-                      }
+                    onPressed: _whatsappOtpBusy
+                        ? null
+                        : (_isAccountRenewal
+                            ? (_accountRenewalStep == 0 ? _requestPasswordResetOtp : _confirmPasswordReset)
+                            : (_isLoginMode
+                                ? (_loginOtpStep == 0 ? _requestWhatsAppLoginOtp : _confirmWhatsAppLoginOtp)
+                                : () async {
+                      final profile = UserProfile(
+                        name: _nameCtrl.text.trim(),
+                        phone: _phoneCtrl.text.trim(),
+                        email: '',
+                        address: _deliveryDisplayLabel,
+                      );
 
                       try {
-                        await _saveProfile(profile, allowRegister: !_isLoginMode);
+                        await _saveProfile(profile, allowRegister: true);
                         if (!mounted) return;
                         setState(() {
                           _userProfile = profile;
                         });
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(_t(_isLoginMode ? '✅ بە سەرکەوتوویی چووە ژوورەوە' : '✅ هەژمارەکەت بە سەرکەوتوویی تۆمار کرا'))),
+                          SnackBar(content: Text(_t('✅ هەژمارەکەت بە سەرکەوتوویی تۆمار کرا'))),
                         );
                         if (widget.forceAuthOnly) {
                           context.go('/home');
-                          // Home MainScreen will show notif + location first-login dialogs.
                         } else {
                           WidgetsBinding.instance.addPostFrameCallback((_) {
                             unawaited(_runFirstLoginPermissionFlow());
@@ -10111,22 +10138,31 @@ class _MainScreenState extends State<MainScreen> {
                           msgKey = 'ناوی تەواو پێویستە';
                         } else if (err.contains('phone_taken')) {
                           msgKey = 'ئەم ژمارەیە پێشتر تۆمارکراوە — تکایە بچۆ ژوورەوە';
-                        } else if (err.contains('register_failed') || !_isLoginMode) {
-                          msgKey = 'خۆتۆمارکردن سەرکەوتوو نەبوو';
                         } else {
-                          msgKey = 'چوونە ژوورەوە سەرکەوتوو نەبوو';
+                          msgKey = 'خۆتۆمارکردن سەرکەوتوو نەبوو';
                         }
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(_t(msgKey))),
                         );
                       }
-                    },
-                    child: Text(
-                      _t(_isAccountRenewal
-                          ? (_accountRenewalStep == 0 ? 'ناردنی کۆدی پشتڕاستکردنەوە' : 'نوێکردنەوەی وشەی نهێنی')
-                          : (_isLoginMode ? 'چوونە ژوورەوە' : 'بەردەوامبە')),
-                      style: TextStyle(fontFamily: 'NotoKufiArabic', fontWeight: FontWeight.bold, fontSize: 15),
-                    ),
+                    })),
+                    child: _whatsappOtpBusy
+                        ? SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: RC.fg(Colors.white),
+                            ),
+                          )
+                        : Text(
+                            _t(_isAccountRenewal
+                                ? (_accountRenewalStep == 0 ? 'ناردنی کۆدی پشتڕاستکردنەوە' : 'نوێکردنەوەی وشەی نهێنی')
+                                : (_isLoginMode
+                                    ? (_loginOtpStep == 0 ? 'ناردنی کۆد بۆ واتسئاپ' : 'چوونە ژوورەوە')
+                                    : 'بەردەوامبە')),
+                            style: TextStyle(fontFamily: 'NotoKufiArabic', fontWeight: FontWeight.bold, fontSize: 15),
+                          ),
                   ),
                 ),
                 if (_isAccountRenewal) ...[
@@ -10135,6 +10171,20 @@ class _MainScreenState extends State<MainScreen> {
                     onPressed: _exitAccountRenewal,
                     child: Text(
                       _t('گەڕانەوە بۆ چوونە ژوورەوە'),
+                      style: TextStyle(fontFamily: 'NotoKufiArabic', fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                  ),
+                ] else if (_isLoginMode && _loginOtpStep == 1) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _whatsappOtpBusy
+                        ? null
+                        : () => setState(() {
+                              _loginOtpStep = 0;
+                              _otpCtrl.clear();
+                            }),
+                    child: Text(
+                      _t('گۆڕینی ژمارە / دووبارە ناردن'),
                       style: TextStyle(fontFamily: 'NotoKufiArabic', fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                   ),
@@ -10212,6 +10262,7 @@ class _MainScreenState extends State<MainScreen> {
     setState(() {
       _isAccountRenewal = true;
       _accountRenewalStep = 0;
+      _loginOtpStep = 0;
       _isLoginMode = true;
       _otpCtrl.clear();
       _confirmPasswordCtrl.clear();
@@ -10223,9 +10274,123 @@ class _MainScreenState extends State<MainScreen> {
     setState(() {
       _isAccountRenewal = false;
       _accountRenewalStep = 0;
+      _loginOtpStep = 0;
       _otpCtrl.clear();
       _confirmPasswordCtrl.clear();
     });
+  }
+
+  Future<void> _requestWhatsAppLoginOtp() async {
+    if (_whatsappOtpBusy) return;
+    setState(() => _whatsappOtpBusy = true);
+    try {
+      final data = await CustomerApiService.instance.requestWhatsAppLoginOtp(_phoneCtrl.text);
+      if (!mounted) return;
+      setState(() {
+        _loginOtpStep = 1;
+        _otpCtrl.clear();
+      });
+      var msg = data['message']?.toString() ?? '';
+      if (msg.isEmpty) msg = _t('کۆدی پشتڕاستکردنەوە بۆ واتسئاپ نێردرا');
+      final debugOtp = data['debug_otp']?.toString();
+      if (debugOtp != null && debugOtp.isNotEmpty) {
+        msg = '$msg ($debugOtp)';
+      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    } on AccountBlockedException catch (e) {
+      if (!mounted) return;
+      await BlockedAccountContacts.show(context, e, lang: _currentLanguage);
+    } on WhatsAppOtpException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t(e.message))));
+    } catch (e) {
+      if (!mounted) return;
+      final err = e.toString();
+      final msgKey = err.contains('phone_invalid')
+          ? 'ژمارەی مۆبایل نادروستە — فۆرماتی عێراقی: 0770 000 0000'
+          : 'دووبارە هەوڵبدەرەوە';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t(msgKey))));
+    } finally {
+      if (mounted) setState(() => _whatsappOtpBusy = false);
+    }
+  }
+
+  Future<void> _confirmWhatsAppLoginOtp() async {
+    if (_whatsappOtpBusy) return;
+    final otp = _otpCtrl.text.trim();
+    if (otp.replaceAll(RegExp(r'\s+'), '').length != 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('کۆدی پشتڕاستکردنەوە دەبێت ٦ ژمارە بێت'))),
+      );
+      return;
+    }
+
+    setState(() => _whatsappOtpBusy = true);
+    try {
+      final data = await CustomerApiService.instance.verifyWhatsAppLoginOtp(
+        phone: _phoneCtrl.text,
+        code: otp,
+        name: _nameCtrl.text.trim().isEmpty ? null : _nameCtrl.text.trim(),
+      );
+      if (!mounted) return;
+
+      final userMap = data['user'];
+      final apiName = userMap is Map ? userMap['name']?.toString() : null;
+      final profile = UserProfile(
+        name: (apiName != null && apiName.isNotEmpty)
+            ? apiName
+            : (_nameCtrl.text.trim().isEmpty ? _phoneCtrl.text.trim() : _nameCtrl.text.trim()),
+        phone: _phoneCtrl.text.trim().replaceAll(RegExp(r'\s+'), ''),
+        email: '',
+        address: _deliveryDisplayLabel,
+      );
+
+      if (!CustomerApiService.instance.hasToken) {
+        throw Exception('login_failed');
+      }
+      await context.read<SessionNotifier>().signIn(profile);
+      await _markFirstLoginPermissionPromptsPending();
+      await PushNotifications.instance.syncTokenToBackend();
+      await _syncNotificationsFromBackend();
+      _syncCustomerOrdersFromBackend();
+
+      if (!mounted) return;
+      setState(() {
+        _userProfile = profile;
+        _loginOtpStep = 0;
+        _otpCtrl.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('✅ بە سەرکەوتوویی چووە ژوورەوە'))),
+      );
+      if (widget.forceAuthOnly) {
+        context.go('/home');
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(_runFirstLoginPermissionFlow());
+        });
+      }
+    } on AccountBlockedException catch (e) {
+      if (!mounted) return;
+      setState(() => _userProfile = null);
+      await _clearProfile();
+      if (!mounted) return;
+      await BlockedAccountContacts.show(context, e, lang: _currentLanguage);
+    } on WhatsAppOtpException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t(e.message))));
+    } catch (e) {
+      if (!mounted) return;
+      final err = e.toString();
+      final msgKey = err.contains('otp_invalid')
+          ? 'کۆدی پشتڕاستکردنەوە دەبێت ٦ ژمارە بێت'
+          : (err.contains('phone_invalid')
+              ? 'ژمارەی مۆبایل نادروستە — فۆرماتی عێراقی: 0770 000 0000'
+              : 'چوونە ژوورەوە سەرکەوتوو نەبوو');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t(msgKey))));
+    } finally {
+      if (mounted) setState(() => _whatsappOtpBusy = false);
+    }
   }
 
   Future<void> _requestPasswordResetOtp() async {

@@ -153,7 +153,7 @@ class CatalogAndZonesController extends Controller
             'name_en' => ['nullable', 'string', 'max:120'],
             'center_lat' => ['required', 'numeric'],
             'center_lng' => ['required', 'numeric'],
-            'radius_km' => ['nullable', 'integer', Rule::in([5, 10, 15, 20])],
+            'radius_km' => ['nullable', 'integer', Rule::in([5, 10, 15, 20, 25, 30, 40, 50])],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer'],
         ]);
@@ -191,7 +191,7 @@ class CatalogAndZonesController extends Controller
             'name_en' => ['nullable', 'string', 'max:120'],
             'center_lat' => ['sometimes', 'numeric'],
             'center_lng' => ['sometimes', 'numeric'],
-            'radius_km' => ['nullable', 'integer', Rule::in([5, 10, 15, 20])],
+            'radius_km' => ['nullable', 'integer', Rule::in([5, 10, 15, 20, 25, 30, 40, 50])],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer'],
         ]);

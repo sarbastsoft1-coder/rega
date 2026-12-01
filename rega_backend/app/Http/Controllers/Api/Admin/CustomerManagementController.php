@@ -136,7 +136,7 @@ class CustomerManagementController extends Controller
             'success' => true,
             'message' => $customer->is_active
                 ? 'هەژماری کڕیار چالاککرایەوە.'
-                : 'هەژماری کڕیار مسدود کرا. دەبێت پەیوەندی بە ئادمین بکات.',
+                : 'هەژماری کڕیار بلۆک کرا. دەبێت پەیوەندی بە ئادمین بکات.',
             'data' => $customer,
         ]);
     }

@@ -914,35 +914,7 @@ class _OrderIntakeScreenState extends State<OrderIntakeScreen> {
           ),
         );
 
-        final emptyState = SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.inbox_outlined, size: 72, color: RC.fg(Colors.grey.shade400)),
-                const SizedBox(height: 12),
-                Text(
-                  tx(_filter == 'incoming'
-                      ? 'هیچ طلبێکی نوێ لە چاوەڕوانیدا نییە'
-                      : 'هیچ داواکارییەک لەم بەشەدا نییە'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: RC.bg(Color(0xFFEA580C)),
-                    foregroundColor: RC.fg(Colors.white),
-                  ),
-                  onPressed: _showCreateOrderDialog,
-                  icon: const Icon(Icons.add_ic_call_rounded),
-                  label: Text(tx('تۆمارکردنی یەکەم طلب')),
-                ),
-              ],
-            ),
-          ),
-        );
+        const emptyState = SizedBox.shrink();
 
         if (!wide) {
           return RefreshIndicator(

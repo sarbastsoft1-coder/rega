@@ -696,16 +696,21 @@ class VendorAppController extends Controller
         $todayDelivered = $workload->todayDeliveredCounts();
         $todayAssigned = $workload->todayAssignedCounts();
 
+        $scheduleService = app(\App\Services\DriverScheduleService::class);
+
         $drivers = DriverProfile::query()
-            ->with('user:id,name,phone')
+            ->with(['user:id,name,phone', 'schedules'])
             ->where('is_verified', true)
             ->get()
-            ->map(function (DriverProfile $d) use ($storeLat, $storeLng, $dispatchService, $todayDelivered, $todayAssigned) {
+            ->map(function (DriverProfile $d) use ($storeLat, $storeLng, $dispatchService, $todayDelivered, $todayAssigned, $scheduleService) {
                 $lat = $d->current_lat !== null ? (float) $d->current_lat : null;
                 $lng = $d->current_lng !== null ? (float) $d->current_lng : null;
                 $meters = ($lat !== null && $lng !== null)
                     ? $dispatchService->calculateHaversineDistanceMeters($storeLat, $storeLng, $lat, $lng)
                     : null;
+                $withinHours = $scheduleService->isWithinWorkingHours($d);
+                $pingFresh = $d->last_ping_at !== null
+                    && $d->last_ping_at->gte(now()->subMinutes(DriverDispatchService::PING_FRESHNESS_MINUTES));
 
                 return [
                     'id' => $d->id,
@@ -714,6 +719,9 @@ class VendorAppController extends Controller
                     'name' => $d->user?->name,
                     'phone' => $d->user?->phone,
                     'is_online' => (bool) $d->is_online,
+                    'within_working_hours' => $withinHours,
+                    'has_schedule' => $scheduleService->hasSchedule($d),
+                    'dispatch_eligible' => (bool) $d->is_online && $withinHours && $pingFresh && $lat !== null && $lng !== null,
                     'lat' => $lat,
                     'lng' => $lng,
                     'current_lat' => $lat,
@@ -755,7 +763,7 @@ class VendorAppController extends Controller
                     'lng' => $storeLng,
                 ],
                 'drivers' => $drivers,
-                'online_count' => $drivers->where('is_online', true)->count(),
+                'online_count' => $drivers->where('is_online', true)->where('within_working_hours', true)->count(),
                 'server_time' => now()->toIso8601String(),
             ],
         ]);

@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\DriverDispatchService;
+use App\Services\DriverScheduleService;
 use App\Services\DriverWorkloadService;
 use App\Support\SecurePassword;
 use Illuminate\Http\JsonResponse;
@@ -82,10 +83,10 @@ class DriverManagementController extends Controller
         }
     }
 
-    public function index(Request $request, DriverWorkloadService $workload, DriverDispatchService $dispatch): JsonResponse
+    public function index(Request $request, DriverWorkloadService $workload, DriverDispatchService $dispatch, DriverScheduleService $schedules): JsonResponse
     {
         $query = DriverProfile::query()
-            ->with(['user', 'documents']);
+            ->with(['user', 'documents', 'schedules']);
 
         if ($request->has('is_online') && $request->input('is_online') !== '') {
             $query->where('is_online', filter_var($request->input('is_online'), FILTER_VALIDATE_BOOLEAN));
@@ -125,7 +126,7 @@ class DriverManagementController extends Controller
             }
         }
 
-        $payload = $drivers->map(function (DriverProfile $d) use ($todayDelivered, $todayAssigned, $storeLat, $storeLng, $dispatch) {
+        $payload = $drivers->map(function (DriverProfile $d) use ($todayDelivered, $todayAssigned, $storeLat, $storeLng, $dispatch, $schedules) {
             $lat = $d->current_lat !== null ? (float) $d->current_lat : null;
             $lng = $d->current_lng !== null ? (float) $d->current_lng : null;
             $meters = ($storeLat !== null && $storeLng !== null && $lat !== null && $lng !== null)
@@ -136,6 +137,9 @@ class DriverManagementController extends Controller
             $row['today_deliveries'] = (int) ($todayDelivered[$d->user_id] ?? 0);
             $row['today_orders'] = (int) ($todayAssigned[$d->user_id] ?? 0);
             $row['distance_meters'] = $meters;
+            $row['schedule'] = $schedules->serializeWeek($d);
+            $row['has_schedule'] = $schedules->hasSchedule($d);
+            $row['within_working_hours'] = $schedules->isWithinWorkingHours($d);
 
             return $row;
         });
@@ -296,18 +300,60 @@ class DriverManagementController extends Controller
         return response()->json($payload, 201);
     }
 
-    public function show(DriverProfile $driverProfile): JsonResponse
+    public function show(DriverProfile $driverProfile, DriverScheduleService $schedules): JsonResponse
     {
-        $driverProfile->load(['user', 'documents.verifier:id,name']);
+        $driverProfile->load(['user', 'documents.verifier:id,name', 'schedules']);
 
         $recentDeliveries = $driverProfile->user
             ? $driverProfile->user->driverOrders()->with(['store:id,name_ku', 'customer:id,name'])->latest()->limit(15)->get()
             : [];
 
+        $data = $driverProfile->toArray();
+        $data['schedule'] = $schedules->serializeWeek($driverProfile);
+        $data['has_schedule'] = $schedules->hasSchedule($driverProfile);
+        $data['within_working_hours'] = $schedules->isWithinWorkingHours($driverProfile);
+
         return response()->json([
             'success' => true,
-            'data' => $driverProfile,
+            'data' => $data,
             'recent_deliveries' => $recentDeliveries,
+        ]);
+    }
+
+    public function getSchedule(DriverProfile $driverProfile, DriverScheduleService $schedules): JsonResponse
+    {
+        $driverProfile->load('schedules');
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'schedule' => $schedules->serializeWeek($driverProfile),
+                'has_schedule' => $schedules->hasSchedule($driverProfile),
+                'within_working_hours' => $schedules->isWithinWorkingHours($driverProfile),
+            ],
+        ]);
+    }
+
+    public function updateSchedule(Request $request, DriverProfile $driverProfile, DriverScheduleService $schedules): JsonResponse
+    {
+        $validated = $request->validate([
+            'days' => ['present', 'array'],
+            'days.*.weekday' => ['required', 'integer', 'between:0,6'],
+            'days.*.start_time' => ['nullable', 'string', 'max:8'],
+            'days.*.end_time' => ['nullable', 'string', 'max:8'],
+            'days.*.is_off' => ['nullable', 'boolean'],
+        ]);
+
+        $week = $schedules->replaceWeek($driverProfile, $validated['days']);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'کاتی کارکردنی شۆفێر پاشەکەوت کرا.',
+            'data' => [
+                'schedule' => $week,
+                'has_schedule' => $schedules->hasSchedule($driverProfile->fresh(['schedules'])),
+                'within_working_hours' => $schedules->isWithinWorkingHours($driverProfile->fresh(['schedules'])),
+            ],
         ]);
     }
 
@@ -641,7 +687,7 @@ class DriverManagementController extends Controller
             'success' => true,
             'message' => $user->is_active
                 ? 'هەژماری شۆفێر چالاککرایەوە.'
-                : 'هەژماری شۆفێر مسدود کرا. دەبێت پەیوەندی بە ئادمین بکات.',
+                : 'هەژماری شۆفێر بلۆک کرا. دەبێت پەیوەندی بە ئادمین بکات.',
             'data' => $driverProfile->fresh(['user', 'documents']),
         ]);
     }

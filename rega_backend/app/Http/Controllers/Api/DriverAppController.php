@@ -11,6 +11,7 @@ use App\Models\OrderStatusLog;
 use App\Models\PlatformSetting;
 use App\Models\SupportTicket;
 use App\Services\DriverDispatchService;
+use App\Services\DriverScheduleService;
 use App\Services\OrderSettlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,10 @@ use Illuminate\Support\Str;
 
 class DriverAppController extends Controller
 {
-    public function __construct(private readonly OrderSettlementService $settlementService) {}
+    public function __construct(
+        private readonly OrderSettlementService $settlementService,
+        private readonly DriverScheduleService $scheduleService,
+    ) {}
 
     private function resolveDriverProfile(Request $request): DriverProfile
     {
@@ -47,14 +51,19 @@ class DriverAppController extends Controller
     public function profile(Request $request): JsonResponse
     {
         $profile = $this->resolveDriverProfile($request);
+        $profile->loadMissing('schedules');
 
         $trusted = $this->isLocationTrusted($profile);
+        $withinHours = $this->scheduleService->isWithinWorkingHours($profile);
 
         return response()->json([
             'success' => true,
             'data' => $profile,
             'location_trusted' => $trusted,
-            'dispatch_eligible' => (bool) $profile->is_verified && (bool) $profile->is_online && $trusted,
+            'within_working_hours' => $withinHours,
+            'has_schedule' => $this->scheduleService->hasSchedule($profile),
+            'schedule' => $this->scheduleService->serializeWeek($profile),
+            'dispatch_eligible' => (bool) $profile->is_verified && (bool) $profile->is_online && $trusted && $withinHours,
         ]);
     }
 
@@ -75,6 +84,17 @@ class DriverAppController extends Controller
                 'success' => false,
                 'message' => 'هەژمارەکەت ناچالاک کراوە — ناتوانیت ئۆنلاین بیت.',
             ], 403);
+        }
+
+        if ($goingOnline) {
+            $profile->loadMissing('schedules');
+            if (! $this->scheduleService->isWithinWorkingHours($profile)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'دەرەوەی کاتی کارکردنیت — ناتوانیت ئۆنلاین بیت. تکایە لە کاتی دیاریکراوی کارکردندا هەوڵ بدەوە.',
+                    'code' => 'outside_working_hours',
+                ], 403);
+            }
         }
 
         if (! $goingOnline && $profile->is_online && $profile->online_since) {
@@ -99,14 +119,17 @@ class DriverAppController extends Controller
             $profile->update($updates);
         }
 
-        $fresh = $profile->fresh(['user', 'documents']);
+        $fresh = $profile->fresh(['user', 'documents', 'schedules']);
         $trusted = $this->isLocationTrusted($fresh);
+        $withinHours = $this->scheduleService->isWithinWorkingHours($fresh);
 
         return response()->json([
             'success' => true,
             'data' => $fresh,
             'location_trusted' => $trusted,
-            'dispatch_eligible' => (bool) $fresh->is_verified && (bool) $fresh->is_online && $trusted,
+            'within_working_hours' => $withinHours,
+            'has_schedule' => $this->scheduleService->hasSchedule($fresh),
+            'dispatch_eligible' => (bool) $fresh->is_verified && (bool) $fresh->is_online && $trusted && $withinHours,
             'warning' => ($goingOnline && ! $fresh->is_verified)
                 ? 'ئۆنلاین بوویت، بەڵام هەژمارەکەت پشتڕاست نەکراوەتەوە — قبوڵکردنی داواکاری داخراوە هەتا پشتڕاست بکرێیت.'
                 : (($goingOnline && ! $trusted)
@@ -135,6 +158,19 @@ class DriverAppController extends Controller
         }
         if (array_key_exists('speed_kmh', $validated) && $validated['speed_kmh'] !== null) {
             $updates['speed_kmh'] = $validated['speed_kmh'];
+        }
+
+        // End of shift: keep GPS fresh but force offline so dispatch/maps stay correct.
+        $profile->loadMissing('schedules');
+        $forcedOffline = false;
+        if ($profile->is_online && ! $this->scheduleService->isWithinWorkingHours($profile)) {
+            if ($profile->online_since) {
+                $minutes = max(0, $profile->online_since->diffInMinutes(now()));
+                $updates['online_hours_total'] = (float) $profile->online_hours_total + round($minutes / 60, 2);
+            }
+            $updates['is_online'] = false;
+            $updates['online_since'] = null;
+            $forcedOffline = true;
         }
 
         $profile->update($updates);
@@ -186,6 +222,9 @@ class DriverAppController extends Controller
             }
         }
 
+        $profile->loadMissing('schedules');
+        $withinHours = $this->scheduleService->isWithinWorkingHours($profile);
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -194,6 +233,11 @@ class DriverAppController extends Controller
                 'is_online' => (bool) $profile->is_online,
             ],
             'location_trusted' => $this->isLocationTrusted($profile),
+            'within_working_hours' => $withinHours,
+            'forced_offline' => $forcedOffline,
+            'warning' => $forcedOffline
+                ? 'کاتی کارکردنت تەواو بوو — ئۆتۆماتیکی ئۆفلاین کرایت.'
+                : null,
         ]);
     }
 

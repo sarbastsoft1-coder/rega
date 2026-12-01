@@ -238,7 +238,13 @@ Future<bool> showSendCustomerNotificationDialog(
             ),
           ),
           actions: [
-            TextButton(
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: RegaColors.crimson,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
               onPressed: saving ? null : () => Navigator.pop(ctx, false),
               child: Text(AppStrings.tr('cancel', lang)),
             ),

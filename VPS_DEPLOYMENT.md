@@ -153,6 +153,32 @@ docker compose up -d --build backend
 
 ---
 
+## WhatsApp OTP (چوونەژوورەوەی کڕیار)
+
+تەنها بۆ ئەپی کڕیار (`rega`):
+
+- `POST /api/v1/auth/request-otp` — ناردنی تێمپلەیتی `rega_login_otp`
+- `POST /api/v1/auth/verify-otp` — `{ phone, code }` → Sanctum token (هەژمار دروست دەبێت ئەگەر نەبوو)
+
+لە `.env`ی backend (**تۆکن تەنها لێرە، لە کۆددا مەینووسە**):
+
+```bash
+WHATSAPP_PERMANENT_TOKEN=EAAxxxx...
+WHATSAPP_PHONE_NUMBER_ID=1479596715235924
+# WHATSAPP_OTP_TEMPLATE=rega_login_otp
+# WHATSAPP_OTP_TEMPLATE_LANGUAGE=en
+```
+
+دوای گۆڕینی `.env`:
+
+```bash
+cd /var/www/rega
+docker compose up -d --build backend
+# یان: docker compose exec backend php artisan config:clear
+```
+
+---
+
 ## زانیاریی چوونەژوورەوەی بنەڕەتی (Seeded Credentials)
 
 هەموو ئەژمارەکان بە وشەی نهێنی: **`password123`** ئامادە کراون:

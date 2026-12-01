@@ -628,6 +628,10 @@ class _CaptainLiveMapWidgetState extends State<CaptainLiveMapWidget>
         heading: _headingDeg,
         speedKmh: _speedKmh,
       );
+      if (ok && DriverApiService.instance.lastLocationForcedOffline) {
+        // Shift ended while GPS was publishing — refresh shell so Online toggles off.
+        await widget.onRefreshData?.call();
+      }
       if (!ok && !DriverNetworkGate.isOnline) {
         await DriverMutationQueue.instance.enqueue(
           type: 'location_update',

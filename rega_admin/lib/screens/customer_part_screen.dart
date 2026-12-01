@@ -625,7 +625,7 @@ class _CustomerPartScreenState extends State<CustomerPartScreen>
 
         final surfaces = AdminSurfaces.of(context);
         final titleRow = Text(
-          tx('بەشی کڕیاران و مارکێتپڵەیس'),
+          tx('بەشی کڕیاران و مارکێتەکان'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(

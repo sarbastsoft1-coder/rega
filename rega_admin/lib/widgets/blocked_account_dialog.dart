@@ -29,7 +29,7 @@ class BlockedAccountContacts {
       telegramNumber: (c['telegram_number'] ?? c['support_phone'] ?? '0770 000 1122').toString(),
       telegramUsername: (c['telegram_username'] ?? 'rega_support').toString().replaceAll('@', ''),
       message: message ??
-          'هەژمارەکەت مسدود کراوە. تکایە پەیوەندی بە ئادمین بکە لە ڕێگەی واتسئاپ یان تێلێگرام.',
+          'هەژمارەکەت بلۆک کراوە. تکایە پەیوەندی بە ئادمین بکە لە ڕێگەی واتسئاپ یان تێلێگرام.',
     );
   }
 
@@ -56,7 +56,7 @@ class BlockedAccountContacts {
           children: [
             Icon(Icons.block_rounded, color: RC.fg(Color(0xFFDC2626))),
             SizedBox(width: 8),
-            Expanded(child: Text(tx('هەژمار مسدودکراوە'), style: TextStyle(fontWeight: FontWeight.w900))),
+            Expanded(child: Text(tx('هەژمار بلۆک کراوە'), style: TextStyle(fontWeight: FontWeight.w900))),
           ],
         ),
         content: ConstrainedBox(

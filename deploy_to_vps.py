@@ -1,4 +1,4 @@
-"""Comprehensive redeploy of REGA backend and all frontend web builds to Hostinger VPS."""
+"""Redeploy REGA backend and web builds to the Hostinger VPS (72.60.38.165)."""
 from __future__ import annotations
 
 import os
@@ -30,6 +30,7 @@ UPLOAD_PATHS = [
     "rega_backend/routes/api.php",
     "docker/Caddyfile",
     "docker/nginx/nginx.conf",
+    "docker-compose.yml",
 ]
 
 PHP_COPIES = [
@@ -62,8 +63,17 @@ PHP_COPIES = [
     "app/Services/FcmPushService.php",
     "app/Services/WebPushService.php",
     "app/Services/DriverDispatchService.php",
+    "app/Services/DriverScheduleService.php",
+    "app/Services/CustomerWhatsAppOtpService.php",
+    "app/Services/WhatsAppCloudService.php",
+    "app/Services/CustomerPasswordResetService.php",
+    "app/Services/RegaSmsDispatcher.php",
+    "app/Models/DriverProfile.php",
+    "app/Models/DriverSchedule.php",
     "database/migrations/2026_11_29_100000_create_web_push_subscriptions_table.php",
+    "database/migrations/2026_12_01_000001_create_driver_schedules_table.php",
     "config/services.php",
+    "routes/api.php",
     "config/cors.php",
     "config/sanctum.php",
 ]
@@ -128,7 +138,7 @@ def upload(client: paramiko.SSHClient, local: Path, remote: str) -> None:
 
 
 def main() -> None:
-    print("=== Starting REGA Deployment to Hostinger VPS ===")
+    print("=== Starting REGA deployment to Hostinger VPS ===")
     tar_path = make_tarball()
     remote_tar = "/tmp/rega_full_redeploy.tar.gz"
 
@@ -140,6 +150,17 @@ def main() -> None:
             client,
             f"mkdir -p {REMOTE_DIR} && tar -xzf {remote_tar} -C {REMOTE_DIR} && rm -f {remote_tar}",
         )
+
+        print("Recreating backend container so compose env (WhatsApp) is applied...")
+        run(
+            client,
+            f"cd {REMOTE_DIR} && docker compose up -d --no-deps --force-recreate backend",
+            timeout=180,
+        )
+        time.sleep(3)
+
+        print("Syncing backend app tree into the recreated container...")
+        run(client, f"docker cp {REMOTE_DIR}/rega_backend/app/. rega_backend:/var/www/html/app/")
 
         print("Copying updated PHP backend files into rega_backend container...")
         for rel in PHP_COPIES:

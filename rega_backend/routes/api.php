@@ -98,6 +98,12 @@ Route::prefix('v1')->group(function () {
             ->middleware('throttle:auth-login');
         Route::post('/register', [AuthController::class, 'register'])
             ->middleware('throttle:auth-register');
+        // Customer WhatsApp OTP login (Meta Cloud API)
+        Route::post('/request-otp', [AuthController::class, 'requestWhatsAppOtp'])
+            ->middleware('throttle:auth-otp');
+        Route::post('/verify-otp', [AuthController::class, 'verifyWhatsAppOtp'])
+            ->middleware('throttle:auth-login');
+
         Route::post('/password-reset/request-otp', [AuthController::class, 'requestPasswordResetOtp'])
             ->middleware('throttle:auth-otp');
         Route::post('/password-reset/confirm', [AuthController::class, 'resetPasswordWithOtp'])
@@ -235,6 +241,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/drivers', [DriverManagementController::class, 'store']);
         Route::get('/drivers/{driverProfile}', [DriverManagementController::class, 'show']);
         Route::put('/drivers/{driverProfile}', [DriverManagementController::class, 'update']);
+        Route::get('/drivers/{driverProfile}/schedule', [DriverManagementController::class, 'getSchedule']);
+        Route::put('/drivers/{driverProfile}/schedule', [DriverManagementController::class, 'updateSchedule']);
         Route::patch('/drivers/{driverProfile}/toggle', [DriverManagementController::class, 'toggleStatus']);
         Route::patch('/drivers/{driverProfile}/toggle-active', [DriverManagementController::class, 'toggleActive']);
         Route::delete('/drivers/{driverProfile}', [DriverManagementController::class, 'destroy']);

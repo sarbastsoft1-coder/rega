@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import '../core/api/api_client.dart';
 import '../core/theme/admin_breakpoints.dart';
 import '../core/theme/app_theme.dart';
+import '../map/mapbox_tiles.dart';
 import '../widgets/bulk_delete_bar.dart';
 import '../widgets/common_widgets.dart';
 import '../rega_i18n.dart';
@@ -78,6 +81,20 @@ class _ServiceCitiesScreenState extends State<ServiceCitiesScreen> {
     final orderCtrl = TextEditingController(
       text: (existing?['sort_order'] ?? (_cities.length + 1)).toString(),
     );
+    LatLng center = LatLng(
+      (existing?['center_lat'] as num?)?.toDouble() ?? 34.6295,
+      (existing?['center_lng'] as num?)?.toDouble() ?? 45.3159,
+    );
+    final mapCtrl = MapController();
+    const radiusOptions = <int>[5, 10, 15, 20, 25, 30, 40, 50];
+
+    void syncFieldsFromCenter(LatLng c, void Function(void Function()) setDialogState) {
+      setDialogState(() {
+        center = c;
+        latCtrl.text = c.latitude.toStringAsFixed(5);
+        lngCtrl.text = c.longitude.toStringAsFixed(5);
+      });
+    }
 
     showDialog(
       context: context,
@@ -87,10 +104,10 @@ class _ServiceCitiesScreenState extends State<ServiceCitiesScreen> {
           contentPadding: AdminBreakpoints.dialogContentPadding(ctx),
           title: Text(tx(isEdit ? 'دەستکاریکردنی شاری کار' : 'زیادکردنی شاری کار')),
           content: SizedBox(
-            width: AdminBreakpoints.dialogWidth(ctx, max: 440),
+            width: AdminBreakpoints.dialogWidth(ctx, max: 560),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: AdminBreakpoints.dialogContentMaxHeight(ctx, max: 520),
+                maxHeight: AdminBreakpoints.dialogContentMaxHeight(ctx, max: 640),
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -111,6 +128,67 @@ class _ServiceCitiesScreenState extends State<ServiceCitiesScreen> {
                       controller: enCtrl,
                       decoration: InputDecoration(labelText: tx('ناو (ئینگلیزی)')),
                     ),
+                    const SizedBox(height: 12),
+                    Text(
+                      tx('ناوچەی خزمەتگوزاری لەسەر نەخشە — کرتە بکە بۆ گۆڕینی ناوەند'),
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: SizedBox(
+                        height: 220,
+                        child: FlutterMap(
+                          mapController: mapCtrl,
+                          options: MapOptions(
+                            initialCenter: center,
+                            initialZoom: radiusKm <= 10
+                                ? 12.2
+                                : radiusKm <= 20
+                                    ? 11.2
+                                    : radiusKm <= 30
+                                        ? 10.4
+                                        : 9.6,
+                            onTap: (_, latLng) {
+                              syncFieldsFromCenter(latLng, setDialogState);
+                              mapCtrl.move(latLng, mapCtrl.camera.zoom);
+                            },
+                          ),
+                          children: [
+                            MapboxTiles.layer(
+                              style: MapboxStyle.streets,
+                              userAgentPackageName: 'rega_admin',
+                            ),
+                            CircleLayer(
+                              circles: [
+                                CircleMarker(
+                                  point: center,
+                                  radius: radiusKm * 1000,
+                                  useRadiusInMeter: true,
+                                  color: RegaColors.emeraldDark.withValues(alpha: 0.18),
+                                  borderStrokeWidth: 2.5,
+                                  borderColor: RegaColors.emeraldDark,
+                                ),
+                              ],
+                            ),
+                            MarkerLayer(
+                              markers: [
+                                Marker(
+                                  point: center,
+                                  width: 36,
+                                  height: 36,
+                                  child: const Icon(
+                                    Icons.location_on_rounded,
+                                    color: Color(0xFFDC2626),
+                                    size: 34,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     Row(
                       children: [
@@ -119,6 +197,14 @@ class _ServiceCitiesScreenState extends State<ServiceCitiesScreen> {
                             controller: latCtrl,
                             keyboardType: const TextInputType.numberWithOptions(decimal: true),
                             decoration: InputDecoration(labelText: tx('ناوەند Lat')),
+                            onChanged: (v) {
+                              final lat = double.tryParse(v.trim());
+                              final lng = double.tryParse(lngCtrl.text.trim());
+                              if (lat == null || lng == null) return;
+                              final next = LatLng(lat, lng);
+                              setDialogState(() => center = next);
+                              mapCtrl.move(next, mapCtrl.camera.zoom);
+                            },
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -127,20 +213,44 @@ class _ServiceCitiesScreenState extends State<ServiceCitiesScreen> {
                             controller: lngCtrl,
                             keyboardType: const TextInputType.numberWithOptions(decimal: true),
                             decoration: InputDecoration(labelText: tx('ناوەند Lng')),
+                            onChanged: (v) {
+                              final lat = double.tryParse(latCtrl.text.trim());
+                              final lng = double.tryParse(v.trim());
+                              if (lat == null || lng == null) return;
+                              final next = LatLng(lat, lng);
+                              setDialogState(() => center = next);
+                              mapCtrl.move(next, mapCtrl.camera.zoom);
+                            },
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Text(tx('مەودای GPS (کم)'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                    Text(
+                      tx('مەودای GPS (کم) — گەورەکردنی ناوچەی کار'),
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                    ),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 8,
-                      children: [5, 10, 15, 20].map((km) {
+                      runSpacing: 6,
+                      children: radiusOptions.map((km) {
                         return ChoiceChip(
                           label: Text('$km'),
                           selected: radiusKm == km,
-                          onSelected: (_) => setDialogState(() => radiusKm = km),
+                          onSelected: (_) => setDialogState(() {
+                            radiusKm = km;
+                            mapCtrl.move(
+                              center,
+                              km <= 10
+                                  ? 12.2
+                                  : km <= 20
+                                      ? 11.2
+                                      : km <= 30
+                                          ? 10.4
+                                          : 9.6,
+                            );
+                          }),
                         );
                       }).toList(),
                     ),
@@ -166,12 +276,8 @@ class _ServiceCitiesScreenState extends State<ServiceCitiesScreen> {
             ElevatedButton(
               onPressed: () async {
                 if (kuCtrl.text.trim().isEmpty) return;
-                final lat = double.tryParse(latCtrl.text.trim());
-                final lng = double.tryParse(lngCtrl.text.trim());
-                if (lat == null || lng == null) {
-                  _showSnack('کۆئۆردیناتەکان هەڵەن', error: true);
-                  return;
-                }
+                final lat = double.tryParse(latCtrl.text.trim()) ?? center.latitude;
+                final lng = double.tryParse(lngCtrl.text.trim()) ?? center.longitude;
                 final payload = <String, dynamic>{
                   'name_ku': kuCtrl.text.trim(),
                   'name_ar': arCtrl.text.trim().isEmpty ? kuCtrl.text.trim() : arCtrl.text.trim(),

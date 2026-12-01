@@ -208,6 +208,15 @@ class DriverApiService {
         if (body['dispatch_eligible'] != null) {
           out['dispatch_eligible'] = body['dispatch_eligible'];
         }
+        if (body['within_working_hours'] != null) {
+          out['within_working_hours'] = body['within_working_hours'];
+        }
+        if (body['has_schedule'] != null) {
+          out['has_schedule'] = body['has_schedule'];
+        }
+        if (body['schedule'] != null) {
+          out['schedule'] = body['schedule'];
+        }
         return out;
       }
     } catch (_) {}
@@ -279,12 +288,18 @@ class DriverApiService {
 
   /// Returns true when the server accepted the ping.
   /// Throws [DriverNetworkException] on timeout / offline so callers can queue.
+  /// Last warning from [updateLocation] (e.g. forced offline after shift end).
+  String? lastLocationWarning;
+  bool lastLocationForcedOffline = false;
+
   Future<bool> updateLocation(
     double lat,
     double lng, {
     double? heading,
     double? speedKmh,
   }) async {
+    lastLocationWarning = null;
+    lastLocationForcedOffline = false;
     try {
       await initToken();
       if (_token == null || _token!.isEmpty) return false;
@@ -301,7 +316,21 @@ class DriverApiService {
           )
           .timeout(const Duration(seconds: 4));
       if (await _rejectIfUnauthorized(res)) return false;
-      return res.statusCode >= 200 && res.statusCode < 300;
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        try {
+          final body = regaJsonDecode(res.body);
+          if (body is Map) {
+            lastLocationForcedOffline = body['forced_offline'] == true;
+            lastLocationWarning = body['warning']?.toString();
+            final data = body['data'];
+            if (data is Map && data['is_online'] == false) {
+              lastLocationForcedOffline = true;
+            }
+          }
+        } catch (_) {}
+        return true;
+      }
+      return false;
     } catch (e) {
       if (_isNetworkFailure(e)) throw DriverNetworkException();
       return false;

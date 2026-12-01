@@ -18,7 +18,7 @@ class AccountBlockedException implements Exception {
     final contact = body['contact'];
     return AccountBlockedException(
       message: (body['message'] ??
-              'هەژمارەکەت مسدود کراوە. تکایە پەیوەندی بە ئادمین بکە لە ڕێگەی واتسئاپ یان تێلێگرام.')
+              'هەژمارەکەت بلۆک کراوە. تکایە پەیوەندی بە ئادمین بکە لە ڕێگەی واتسئاپ یان تێلێگرام.')
           .toString(),
       contact: contact is Map<String, dynamic>
           ? contact
@@ -91,7 +91,7 @@ class BlockedAccountContacts {
             Icon(Icons.block_rounded, color: RC.fg(Color(0xFFDC2626))),
             SizedBox(width: 8),
             Expanded(
-              child: Text(tx('هەژمار مسدودکراوە'), style: TextStyle(fontWeight: FontWeight.w900)),
+              child: Text(tx('هەژمار بلۆک کراوە'), style: TextStyle(fontWeight: FontWeight.w900)),
             ),
           ],
         ),

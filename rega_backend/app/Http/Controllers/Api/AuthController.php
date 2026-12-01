@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Models\CustomerAddress;
 use App\Models\User;
 use App\Services\CustomerPasswordResetService;
+use App\Services\CustomerWhatsAppOtpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -56,7 +57,7 @@ class AuthController extends Controller
             return response()->json([
                 'success' => false,
                 'code' => 'account_blocked',
-                'message' => 'هەژمارەکەت لەلایەن بەڕێوەبەرەوە مسدود کراوە. تکایە پەیوەندی بە یارمەتی پشتگیری بکە لە ڕێگەی واتسئاپ.',
+                'message' => 'هەژمارەکەت لەلایەن بەڕێوەبەرەوە بلۆک کراوە. تکایە پەیوەندی بە یارمەتی پشتگیری بکە لە ڕێگەی واتسئاپ.',
                 'contact' => EnsureUserIsActive::supportContacts(),
             ], 403);
         }
@@ -160,7 +161,7 @@ class AuthController extends Controller
             return response()->json([
                 'success' => false,
                 'code' => 'account_blocked',
-                'message' => 'هەژمارەکەت لەلایەن بەڕێوەبەرەوە مسدود کراوە. تکایە پەیوەندی بە یارمەتی پشتگیری بکە لە ڕێگەی واتسئاپ.',
+                'message' => 'هەژمارەکەت لەلایەن بەڕێوەبەرەوە بلۆک کراوە. تکایە پەیوەندی بە یارمەتی پشتگیری بکە لە ڕێگەی واتسئاپ.',
                 'contact' => EnsureUserIsActive::supportContacts(),
             ], 403);
         }
@@ -227,6 +228,91 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'چوویتە دەرەوە لە هەژمار.',
         ]);
+    }
+
+    /** Customer WhatsApp OTP — step 1: send template code. */
+    public function requestWhatsAppOtp(Request $request, CustomerWhatsAppOtpService $otp): JsonResponse
+    {
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'max:30'],
+        ]);
+
+        $result = $otp->requestOtp($validated['phone']);
+        $data = [
+            'expires_in' => $result['expires_in'] ?? null,
+            'expiresInSeconds' => $result['expires_in'] ?? null,
+        ];
+        if (isset($result['debug_otp'])) {
+            $data['debug_otp'] = $result['debug_otp'];
+        }
+
+        return response()->json([
+            'success' => (bool) ($result['ok'] ?? false),
+            'ok' => (bool) ($result['ok'] ?? false),
+            'message' => $result['message'] ?? '',
+            'data' => $data,
+        ], (int) ($result['status'] ?? 500));
+    }
+
+    /** Customer WhatsApp OTP — step 2: verify code and issue Sanctum token. */
+    public function verifyWhatsAppOtp(Request $request, CustomerWhatsAppOtpService $otp): JsonResponse
+    {
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'max:30'],
+            'code' => ['nullable', 'string', 'max:12'],
+            'otp' => ['nullable', 'string', 'max:12'],
+            'name' => ['nullable', 'string', 'max:120'],
+            'device_name' => ['nullable', 'string', 'max:80'],
+            'fcm_token' => ['nullable', 'string', 'max:2048'],
+        ]);
+
+        $code = trim((string) ($validated['code'] ?? $validated['otp'] ?? ''));
+        if ($code === '') {
+            return response()->json([
+                'success' => false,
+                'ok' => false,
+                'message' => 'ژمارە و کۆد پێویستن',
+            ], 400);
+        }
+
+        $result = $otp->verifyOtp(
+            $validated['phone'],
+            $code,
+            $validated['name'] ?? null,
+            $validated['device_name'] ?? 'rega-customer-whatsapp',
+            $validated['fcm_token'] ?? null,
+        );
+
+        if (! ($result['ok'] ?? false)) {
+            $payload = [
+                'success' => false,
+                'ok' => false,
+                'message' => $result['message'] ?? '',
+            ];
+            if ((int) ($result['status'] ?? 0) === 403) {
+                $payload['code'] = 'account_blocked';
+                $payload['contact'] = EnsureUserIsActive::supportContacts();
+            }
+
+            return response()->json($payload, (int) ($result['status'] ?? 500));
+        }
+
+        /** @var User $user */
+        $user = $result['user'];
+
+        return response()->json([
+            'success' => true,
+            'ok' => true,
+            'message' => $result['message'] ?? 'بە سەرکەوتوویی چوویتە ژوورەوە',
+            'data' => [
+                'token' => $result['token'],
+                'user' => $this->loadUserRelations($user),
+            ],
+            'user' => [
+                'phone' => $user->phone,
+                'role' => 'customer',
+            ],
+        ], (int) ($result['status'] ?? 200));
     }
 
     public function requestPasswordResetOtp(Request $request, CustomerPasswordResetService $reset): JsonResponse

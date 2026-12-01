@@ -479,8 +479,9 @@ class _SpotlightSearchDialogState extends State<_SpotlightSearchDialog> {
     final surfaces = AdminSurfaces.of(context);
     final lang = context.watch<AdminAppNotifier>().lang;
     final query = _queryCtrl.text.trim().toLowerCase();
+    // Only show matches after the user types — empty query shows nothing.
     final results = query.isEmpty
-        ? _allEntries
+        ? const <Map<String, dynamic>>[]
         : _allEntries.where((e) {
             final t = (e['title'] as String).toLowerCase();
             final s = (e['sub'] as String).toLowerCase();
@@ -552,9 +553,17 @@ class _SpotlightSearchDialogState extends State<_SpotlightSearchDialog> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.search_off_rounded, size: 40, color: RC.fg(Color(0xFFCBD5E1))),
+                          Icon(
+                            query.isEmpty ? Icons.search_rounded : Icons.search_off_rounded,
+                            size: 40,
+                            color: RC.fg(Color(0xFFCBD5E1)),
+                          ),
                           SizedBox(height: 8),
-                          Text(AppStrings.tr('no_results', lang), style: TextStyle(color: AdminSurfaces.of(context).textSecondary, fontWeight: FontWeight.w700)),
+                          Text(
+                            AppStrings.tr(query.isEmpty ? 'search_type_to_find' : 'no_results', lang),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AdminSurfaces.of(context).textSecondary, fontWeight: FontWeight.w700),
+                          ),
                         ],
                       ),
                     )

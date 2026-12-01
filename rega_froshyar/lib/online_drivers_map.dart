@@ -70,7 +70,12 @@ class _OnlineDriversMapPageState extends State<OnlineDriversMapPage> {
           })
           .toList();
       _onlineCount = (data['online_count'] as num?)?.toInt() ??
-          _drivers.where((d) => d['is_online'] == true).length;
+          _drivers.where((d) {
+            if (d.containsKey('dispatch_eligible')) {
+              return d['dispatch_eligible'] == true;
+            }
+            return d['is_online'] == true && d['within_working_hours'] != false;
+          }).length;
     });
 
     if (_mapReady && (!_didInitialFit || !silent)) {
@@ -161,7 +166,9 @@ class _OnlineDriversMapPageState extends State<OnlineDriversMapPage> {
       final lng = (d['lng'] as num?)?.toDouble() ??
           (d['current_lng'] as num?)?.toDouble();
       if (!_valid(lat, lng)) continue;
-      final isOnline = d['is_online'] == true;
+      final isOnline = d.containsKey('dispatch_eligible')
+          ? d['dispatch_eligible'] == true
+          : (d['is_online'] == true && d['within_working_hours'] != false);
       final name = (d['name'] ?? d['driver_code'] ?? 'کاپتن').toString();
       final meters = (d['distance_meters'] as num?)?.toInt();
       final label = meters != null ? '$name • ${meters}m' : name;

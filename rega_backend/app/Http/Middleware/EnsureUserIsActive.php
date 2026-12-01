@@ -18,7 +18,7 @@ class EnsureUserIsActive
             return response()->json([
                 'success' => false,
                 'code' => 'account_blocked',
-                'message' => 'هەژمارەکەت لەلایەن بەڕێوەبەرەوە مسدود کراوە. تکایە پەیوەندی بە یارمەتی پشتگیری بکە لە ڕێگەی واتسئاپ.',
+                'message' => 'هەژمارەکەت لەلایەن بەڕێوەبەرەوە بلۆک کراوە. تکایە پەیوەندی بە یارمەتی پشتگیری بکە لە ڕێگەی واتسئاپ.',
                 'contact' => self::supportContacts(),
             ], 403);
         }

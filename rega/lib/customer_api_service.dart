@@ -16,6 +16,16 @@ class PasswordResetException implements Exception {
   String toString() => message;
 }
 
+class WhatsAppOtpException implements Exception {
+  WhatsAppOtpException(this.message, {this.statusCode, this.code});
+  final String message;
+  final int? statusCode;
+  final String? code;
+
+  @override
+  String toString() => message;
+}
+
 class CustomerApiService {
   CustomerApiService._();
   static final CustomerApiService instance = CustomerApiService._();
@@ -167,6 +177,117 @@ class CustomerApiService {
     }
 
     throw Exception('register_failed');
+  }
+
+  /// WhatsApp OTP login — step 1: send Meta template to customer phone.
+  Future<Map<String, dynamic>> requestWhatsAppLoginOtp(String phone) async {
+    final cleanPhone = phone.trim().replaceAll(RegExp(r'\s+'), '');
+    if (!RegExp(r'^07\d{9}$').hasMatch(cleanPhone)) {
+      throw Exception('phone_invalid');
+    }
+
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/auth/request-otp'),
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({'phone': cleanPhone}),
+        )
+        .timeout(const Duration(seconds: 15));
+
+    Map<String, dynamic> body = {};
+    try {
+      body = regaJsonDecode(res.body) as Map<String, dynamic>;
+    } catch (_) {}
+
+    if (res.statusCode >= 200 && res.statusCode < 300 && (body['success'] == true || body['ok'] == true)) {
+      final data = body['data'] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(body['data'] as Map)
+          : <String, dynamic>{};
+      final msg = body['message']?.toString();
+      if (msg != null && msg.isNotEmpty) {
+        data['message'] = msg;
+      }
+      return data;
+    }
+
+    if (res.statusCode == 403 && body['code']?.toString() == 'account_blocked') {
+      await clearToken();
+      throw AccountBlockedException.fromBody(body);
+    }
+
+    final msg = body['message']?.toString();
+    if (msg != null && msg.isNotEmpty) {
+      throw WhatsAppOtpException(msg, statusCode: res.statusCode, code: body['code']?.toString());
+    }
+    throw Exception('whatsapp_otp_request_failed');
+  }
+
+  /// WhatsApp OTP login — step 2: verify code, persist Sanctum token (find-or-create customer).
+  Future<Map<String, dynamic>> verifyWhatsAppLoginOtp({
+    required String phone,
+    required String code,
+    String? name,
+  }) async {
+    final cleanPhone = phone.trim().replaceAll(RegExp(r'\s+'), '');
+    final cleanCode = code.trim().replaceAll(RegExp(r'\s+'), '');
+    if (!RegExp(r'^07\d{9}$').hasMatch(cleanPhone)) {
+      throw Exception('phone_invalid');
+    }
+    if (cleanCode.length != 6) {
+      throw Exception('otp_invalid');
+    }
+
+    final payload = <String, dynamic>{
+      'phone': cleanPhone,
+      'code': cleanCode,
+      'device_name': 'rega_customer_app',
+    };
+    final trimmedName = name?.trim() ?? '';
+    if (trimmedName.isNotEmpty) {
+      payload['name'] = trimmedName;
+    }
+
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/auth/verify-otp'),
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 15));
+
+    Map<String, dynamic> body = {};
+    try {
+      body = regaJsonDecode(res.body) as Map<String, dynamic>;
+    } catch (_) {}
+
+    if (res.statusCode == 403 && body['code']?.toString() == 'account_blocked') {
+      await clearToken();
+      throw AccountBlockedException.fromBody(body);
+    }
+
+    if (res.statusCode >= 200 && res.statusCode < 300 && (body['success'] == true || body['ok'] == true)) {
+      final data = body['data'] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(body['data'] as Map)
+          : <String, dynamic>{};
+      final tok = data['token']?.toString();
+      if (tok != null && tok.isNotEmpty) {
+        await _persistToken(tok);
+        return data;
+      }
+      throw Exception('login_failed');
+    }
+
+    final msg = body['message']?.toString();
+    if (msg != null && msg.isNotEmpty) {
+      throw WhatsAppOtpException(msg, statusCode: res.statusCode, code: body['code']?.toString());
+    }
+    throw Exception('whatsapp_otp_verify_failed');
   }
 
   /// Step 1 — request 6-digit OTP for customer password reset (phone must exist).

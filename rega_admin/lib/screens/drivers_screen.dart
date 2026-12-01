@@ -665,6 +665,92 @@ class _DriversScreenState extends State<DriversScreen> with _DriversScreenStateA
     _PendingDocFile? registrationFile;
     bool saving = false;
 
+    const dayLabels = <String>[
+      'یەکشەممە',
+      'دووشەممە',
+      'سێشەممە',
+      'چوارشەممە',
+      'پێنجشەممە',
+      'هەینی',
+      'شەممە',
+    ];
+    List<Map<String, dynamic>> scheduleDays = [
+      for (var d = 0; d <= 6; d++)
+        {
+          'weekday': d,
+          'label_ku': dayLabels[d],
+          'start_time': '09:00',
+          'end_time': '22:00',
+          'is_off': false,
+        },
+    ];
+    bool scheduleEnabled = false;
+    bool withinWorkingHours = true;
+
+    if (isEdit) {
+      try {
+        final sched = await widget.api.getDriverSchedule(existing.id);
+        final rawDays = sched['schedule'];
+        scheduleEnabled = sched['has_schedule'] == true;
+        withinWorkingHours = sched['within_working_hours'] != false;
+        if (rawDays is List && rawDays.isNotEmpty) {
+          scheduleDays = [
+            for (final row in rawDays)
+              if (row is Map)
+                {
+                  'weekday': (row['weekday'] as num?)?.toInt() ?? 0,
+                  'label_ku': row['label_ku']?.toString() ??
+                      dayLabels[((row['weekday'] as num?)?.toInt() ?? 0).clamp(0, 6)],
+                  'start_time': (row['start_time']?.toString() ?? '09:00').substring(0, 5),
+                  'end_time': (row['end_time']?.toString() ?? '22:00').substring(0, 5),
+                  'is_off': row['is_off'] == true,
+                },
+          ];
+          if (scheduleDays.length < 7) {
+            final byDay = {for (final d in scheduleDays) d['weekday'] as int: d};
+            scheduleDays = [
+              for (var d = 0; d <= 6; d++)
+                byDay[d] ??
+                    {
+                      'weekday': d,
+                      'label_ku': dayLabels[d],
+                      'start_time': '09:00',
+                      'end_time': '22:00',
+                      'is_off': false,
+                    },
+            ];
+          }
+        }
+      } catch (_) {}
+    }
+
+    Future<void> pickDayTime({
+      required int index,
+      required String field,
+      required void Function(void Function()) setDialogState,
+    }) async {
+      final raw = scheduleDays[index][field]?.toString() ?? '09:00';
+      final parts = raw.split(':');
+      final initial = TimeOfDay(
+        hour: int.tryParse(parts.elementAtOrNull(0) ?? '') ?? 9,
+        minute: int.tryParse(parts.elementAtOrNull(1) ?? '') ?? 0,
+      );
+      final pickerCtx = mounted ? this.context : null;
+      if (pickerCtx == null) return;
+      final picked = await showTimePicker(
+        context: pickerCtx,
+        initialTime: initial,
+        builder: (c, child) => MediaQuery(
+          data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true),
+          child: child ?? const SizedBox.shrink(),
+        ),
+      );
+      if (picked == null) return;
+      final formatted =
+          '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+      setDialogState(() => scheduleDays[index][field] = formatted);
+    }
+
     if (!mounted) return;
     showDialog(
       context: context,
@@ -999,7 +1085,113 @@ class _DriversScreenState extends State<DriversScreen> with _DriversScreenStateA
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text(tx('٥. زمانەکان'), style: TextStyle(fontWeight: FontWeight.w900, color: RC.fg(Color(0xFF113E2E)))),
+                  Text(tx('٥. کاتی کارکردن'), style: TextStyle(fontWeight: FontWeight.w900, color: RC.fg(Color(0xFF113E2E)))),
+                  const SizedBox(height: 6),
+                  Text(
+                    tx('بۆ هەر ڕۆژێک کاتی دەستپێکردن و کۆتایی دیاری بکە. بەتاڵ = بێ سنوور.'),
+                    style: TextStyle(fontSize: 11, color: RC.fg(Color(0xFF64748B))),
+                  ),
+                  if (isEdit && scheduleEnabled) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: RC.bg(withinWorkingHours ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        tx(withinWorkingHours
+                            ? 'ئێستا لەناو کاتی کارکردندایە'
+                            : 'ئێستا دەرەوەی کاتی کارکردنە'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: RC.fg(withinWorkingHours ? const Color(0xFF166534) : const Color(0xFFB91C1C)),
+                        ),
+                      ),
+                    ),
+                  ],
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      tx('دیاریکردنی کاتی کارکردنی هەفتانە'),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                    value: scheduleEnabled,
+                    activeThumbColor: RC.bg(Color(0xFF113E2E)),
+                    onChanged: (v) => setDialogState(() => scheduleEnabled = v),
+                  ),
+                  if (scheduleEnabled) ...[
+                    const SizedBox(height: 4),
+                    for (var i = 0; i < scheduleDays.length; i++) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: RC.bg(const Color(0xFFE2E8F0))),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    tx(scheduleDays[i]['label_ku']?.toString() ?? dayLabels[i]),
+                                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                  ),
+                                ),
+                                Text(tx('پشوو'), style: TextStyle(fontSize: 11, color: RC.fg(Color(0xFF64748B)))),
+                                Switch(
+                                  value: scheduleDays[i]['is_off'] == true,
+                                  activeThumbColor: RC.bg(Color(0xFFDC2626)),
+                                  onChanged: (v) => setDialogState(() => scheduleDays[i]['is_off'] = v),
+                                ),
+                              ],
+                            ),
+                            if (scheduleDays[i]['is_off'] != true)
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () => pickDayTime(
+                                        index: i,
+                                        field: 'start_time',
+                                        setDialogState: setDialogState,
+                                      ),
+                                      child: Text(
+                                        tx('دەستپێکردن: ${scheduleDays[i]['start_time']}'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () => pickDayTime(
+                                        index: i,
+                                        field: 'end_time',
+                                        setDialogState: setDialogState,
+                                      ),
+                                      child: Text(
+                                        tx('کۆتایی: ${scheduleDays[i]['end_time']}'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                  const SizedBox(height: 14),
+                  Text(tx('٦. زمانەکان'), style: TextStyle(fontWeight: FontWeight.w900, color: RC.fg(Color(0xFF113E2E)))),
                   const SizedBox(height: 10),
                   Container(
                     width: double.infinity,
@@ -1041,11 +1233,11 @@ class _DriversScreenState extends State<DriversScreen> with _DriversScreenStateA
                   const SizedBox(height: 14),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(tx('مسدودکردنی هەژمار (Block account)'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    title: Text(tx('بلۆک کردنی هەژمار (Block account)'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                     subtitle: Text(
                       tx(isAccountActive
                           ? 'هەژمار چالاکە — دەتوانێت بچێتە ژوورەوە'
-                          : 'مسدودە — دەبێت پەیوەندی بە ئادمین بکات (WhatsApp/Telegram)'),
+                          : 'بلۆکە — دەبێت پەیوەندی بە ئادمین بکات (WhatsApp/Telegram)'),
                       style: const TextStyle(fontSize: 11),
                     ),
                     value: !isAccountActive,
@@ -1150,6 +1342,21 @@ class _DriversScreenState extends State<DriversScreen> with _DriversScreenStateA
                           if (password.isNotEmpty) 'password': password,
                         };
 
+                        Future<void> saveScheduleFor(int driverProfileId) async {
+                          final days = scheduleEnabled
+                              ? [
+                                  for (final d in scheduleDays)
+                                    {
+                                      'weekday': d['weekday'],
+                                      'start_time': d['start_time'],
+                                      'end_time': d['end_time'],
+                                      'is_off': d['is_off'] == true,
+                                    },
+                                ]
+                              : <Map<String, dynamic>>[];
+                          await widget.api.updateDriverSchedule(driverProfileId, days);
+                        }
+
                         if (isEdit) {
                           await widget.api.updateDriver(existing.id, payload);
 
@@ -1215,8 +1422,18 @@ class _DriversScreenState extends State<DriversScreen> with _DriversScreenStateA
                             url: registrationUrl,
                             originalUrl: originalRegistrationUrl,
                           );
+                          await saveScheduleFor(existing.id);
                         } else {
                           final created = await widget.api.createDriver(payload);
+                          final createdData = created['data'];
+                          final createdId = createdData is Map
+                              ? (createdData['id'] as num?)?.toInt()
+                              : null;
+                          if (createdId != null) {
+                            try {
+                              await saveScheduleFor(createdId);
+                            } catch (_) {}
+                          }
                           final tempPass = created['temporary_password']?.toString();
                           if (ctx.mounted) Navigator.pop(ctx);
                           await _loadFromBackend();

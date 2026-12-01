@@ -269,6 +269,8 @@ class _DriverMainScreenState extends State<DriverMainScreen>
   String t(String key) => tr(key, widget.currentLocale);
   int _currentTabIndex = 0;
   bool _isOnline = false;
+  bool _withinWorkingHours = true;
+  bool _hasWorkSchedule = false;
   bool _onlineToggleBusy = false;
   bool _isOrderCardVisible = true;
   bool _hasNewNotifications = false;
@@ -721,6 +723,12 @@ class _DriverMainScreenState extends State<DriverMainScreen>
           final trusted = profile['location_trusted'];
           if (trusted is bool) {
             _locationTrusted = trusted;
+          }
+          if (profile['within_working_hours'] is bool) {
+            _withinWorkingHours = profile['within_working_hours'] as bool;
+          }
+          if (profile['has_schedule'] is bool) {
+            _hasWorkSchedule = profile['has_schedule'] as bool;
           }
         }
 
@@ -1447,8 +1455,32 @@ class _DriverMainScreenState extends State<DriverMainScreen>
         mainAxisSize: MainAxisSize.min,
         children: [
           if (_currentTabIndex == 1 && !_isOnline) _buildClaimNeedOnlineBar(),
+          if (_hasWorkSchedule && !_withinWorkingHours && !_isOnline)
+            _buildOutsideHoursBar(),
           _buildBottomNav(),
         ],
+      ),
+    );
+  }
+
+  Widget _buildOutsideHoursBar() {
+    return Material(
+      color: const Color(0xFFB91C1C),
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Text(
+            tx('دەرەوەی کاتی کارکردنیت — ناتوانیت ئۆنلاین بیت. تکایە لە کاتی دیاریکراوی کارکردندا هەوڵ بدەوە.'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 12.5,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1566,9 +1598,16 @@ class _DriverMainScreenState extends State<DriverMainScreen>
         _onlineToggleBusy = false;
       });
       final err = DriverApiService.instance.lastMutationError;
+      final outsideHours = err != null &&
+          (err.contains('دەرەوەی کاتی کارکردن') || err.contains('outside_working_hours'));
+      if (outsideHours) {
+        _withinWorkingHours = false;
+      }
       final msg = err == 'session_expired'
           ? t('session_expired')
-          : (err != null && err != 'status_update_failed' ? err : t('status_update_failed'));
+          : (outsideHours
+              ? 'دەرەوەی کاتی کارکردنیت — ناتوانیت ئۆنلاین بیت. تکایە لە کاتی دیاریکراوی کارکردندا هەوڵ بدەوە.'
+              : (err != null && err != 'status_update_failed' ? err : t('status_update_failed')));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(tx(msg)),

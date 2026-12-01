@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'mapbox_tiles.dart';
 import 'rega_map_styles.dart';
@@ -161,12 +163,38 @@ class RegaStandardMapState extends State<RegaStandardMap> {
     if (_locating) return;
     setState(() => _locating = true);
     try {
-      if (widget.markers.length > 1) {
-        await fitPoints(widget.markers.map((m) => m.point).toList());
-      } else {
-        await moveTo(widget.center, zoom: widget.zoom);
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (enabled) {
+        var perm = await Geolocator.checkPermission();
+        if (perm == LocationPermission.denied) {
+          perm = await Geolocator.requestPermission();
+        }
+        if (perm == LocationPermission.always ||
+            perm == LocationPermission.whileInUse) {
+          final pos = await Geolocator.getCurrentPosition(
+            locationSettings: kIsWeb
+                ? WebSettings(
+                    accuracy: LocationAccuracy.best,
+                    maximumAge: Duration.zero,
+                    timeLimit: const Duration(seconds: 8),
+                  )
+                : const LocationSettings(
+                    accuracy: LocationAccuracy.best,
+                    timeLimit: Duration(seconds: 8),
+                  ),
+          );
+          final target = LatLng(pos.latitude, pos.longitude);
+          if (!mounted) return;
+          setState(() => _myGpsPos = target);
+          await moveTo(target, zoom: 16.0);
+          widget.onMyLocationFound?.call(target);
+          return;
+        }
       }
-      widget.onMyLocationFound?.call(widget.center);
+      // Fallback: re-center on initial/provided center
+      await moveTo(widget.center, zoom: widget.zoom);
+    } catch (_) {
+      await moveTo(widget.center, zoom: widget.zoom);
     } finally {
       if (mounted) setState(() => _locating = false);
     }

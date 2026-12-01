@@ -510,175 +510,244 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   ),
                   actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   actions: [
-                    if (isEdit)
-                      TextButton(
-                        onPressed: saving
-                            ? null
-                            : () async {
-                                // Re-bind snack helper for nested confirm flow.
-                                final confirmed = await showDialog<bool>(
-                                  context: ctx,
-                                  builder: (confirmCtx) => AlertDialog(
-                                    insetPadding: AdminBreakpoints.dialogInset(confirmCtx),
-                                    contentPadding: AdminBreakpoints.dialogContentPadding(confirmCtx),
-                                    actionsOverflowButtonSpacing: 8,
-                                    title: Text(
-                                      AppStrings.tr('confirm_delete_customer_title', lang),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    content: SingleChildScrollView(
-                                      child: Text(AppStrings.tr('confirm_delete_customer_body', lang)),
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.pop(confirmCtx, false),
-                                        child: Text(AppStrings.tr('cancel', lang)),
-                                      ),
-                                      TextButton(
-                                        onPressed: () => Navigator.pop(confirmCtx, true),
-                                        child: Text(
-                                          AppStrings.tr('delete', lang),
-                                          style: TextStyle(
-                                            color: RC.fg(Color(0xFFDC2626)),
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                    SizedBox(
+                      width: double.infinity,
+                      child: Row(
+                        children: [
+                          if (isEdit) ...[
+                            Expanded(
+                              child: OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: RC.fg(Color(0xFFDC2626)),
+                                  side: BorderSide(color: RC.bg(Color(0xFFDC2626))),
+                                  backgroundColor: RC.bg(Color(0xFFFEE2E2)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
-                                );
-                                if (confirmed != true || !ctx.mounted) return;
-                                setDialogState(() {
-                                  saving = true;
-                                  formError = null;
-                                });
-                                var deleted = false;
-                                try {
-                                  await widget.api.deleteCustomer(existing.id);
-                                  deleted = true;
-                                  if (ctx.mounted) Navigator.pop(ctx);
-                                  _showSnack(AppStrings.tr('customer_deleted', lang));
-                                  try {
-                                    await _loadFromBackend();
-                                  } catch (_) {}
-                                } catch (e) {
-                                  if (!ctx.mounted) return;
-                                  setDialogState(() => formError = e.toString());
-                                  showDialogError(e.toString());
-                                } finally {
-                                  if (!deleted && ctx.mounted) {
-                                    setDialogState(() => saving = false);
-                                  }
-                                }
-                              },
-                        child: Text(
-                          AppStrings.tr('delete', lang),
-                          style: TextStyle(color: RC.fg(Color(0xFFDC2626))),
-                        ),
-                      ),
-                    TextButton(
-                      onPressed: saving ? null : () => Navigator.pop(ctx),
-                      child: Text(
-                        AppStrings.tr('cancel', lang),
-                        style: TextStyle(color: RC.fg(Colors.grey)),
-                      ),
-                    ),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: RC.bg(Color(0xFF16A34A)),
-                        foregroundColor: RC.fg(Colors.white),
-                        disabledBackgroundColor: RC.bg(Color(0xFF16A34A)).withValues(alpha: 0.5),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      ),
-                      onPressed: saving
-                          ? null
-                          : () async {
-                              final name = nameCtrl.text.trim();
-                              final phoneRaw = phoneCtrl.text.trim();
-                              final phone = IraqPhoneFormatter.digitsOnly(phoneRaw);
-                              final email = emailCtrl.text.trim();
-                              final password = passwordCtrl.text.trim();
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                                ),
+                                onPressed: saving
+                                    ? null
+                                    : () async {
+                                        final confirmed = await showDialog<bool>(
+                                          context: ctx,
+                                          builder: (confirmCtx) => AlertDialog(
+                                            insetPadding:
+                                                AdminBreakpoints.dialogInset(confirmCtx),
+                                            contentPadding:
+                                                AdminBreakpoints.dialogContentPadding(confirmCtx),
+                                            actionsOverflowButtonSpacing: 8,
+                                            title: Text(
+                                              AppStrings.tr(
+                                                  'confirm_delete_customer_title', lang),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            content: SingleChildScrollView(
+                                              child: Text(AppStrings.tr(
+                                                  'confirm_delete_customer_body', lang)),
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(confirmCtx, false),
+                                                child: Text(AppStrings.tr('cancel', lang)),
+                                              ),
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(confirmCtx, true),
+                                                child: Text(
+                                                  AppStrings.tr('delete', lang),
+                                                  style: TextStyle(
+                                                    color: RC.fg(Color(0xFFDC2626)),
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        if (confirmed != true || !ctx.mounted) return;
+                                        setDialogState(() {
+                                          saving = true;
+                                          formError = null;
+                                        });
+                                        var deleted = false;
+                                        try {
+                                          await widget.api.deleteCustomer(existing.id);
+                                          deleted = true;
+                                          if (ctx.mounted) Navigator.pop(ctx);
+                                          _showSnack(
+                                              AppStrings.tr('customer_deleted', lang));
+                                          try {
+                                            await _loadFromBackend();
+                                          } catch (_) {}
+                                        } catch (e) {
+                                          if (!ctx.mounted) return;
+                                          setDialogState(() => formError = e.toString());
+                                          showDialogError(e.toString());
+                                        } finally {
+                                          if (!deleted && ctx.mounted) {
+                                            setDialogState(() => saving = false);
+                                          }
+                                        }
+                                      },
+                                child: Text(
+                                  AppStrings.tr('delete', lang),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Expanded(
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: RC.bg(Color(0xFFDC2626)),
+                                foregroundColor: RC.fg(Colors.white),
+                                disabledBackgroundColor:
+                                    RC.bg(Color(0xFFDC2626)).withValues(alpha: 0.5),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                              ),
+                              onPressed: saving ? null : () => Navigator.pop(ctx),
+                              child: Text(
+                                AppStrings.tr('cancel', lang),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: RC.bg(Color(0xFF16A34A)),
+                                foregroundColor: RC.fg(Colors.white),
+                                disabledBackgroundColor:
+                                    RC.bg(Color(0xFF16A34A)).withValues(alpha: 0.5),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                              ),
+                              onPressed: saving
+                                  ? null
+                                  : () async {
+                                      final name = nameCtrl.text.trim();
+                                      final phoneRaw = phoneCtrl.text.trim();
+                                      final phone =
+                                          IraqPhoneFormatter.digitsOnly(phoneRaw);
+                                      final email = emailCtrl.text.trim();
+                                      final password = passwordCtrl.text.trim();
 
-                              if (name.isEmpty || phoneRaw.isEmpty) {
-                                final msg = AppStrings.tr('customer_name_phone_required', lang);
-                                setDialogState(() => formError = msg);
-                                showDialogError(msg);
-                                return;
-                              }
-                              if (!IraqPhoneFormatter.isValidIraqMobile(phoneRaw)) {
-                                final msg = AppStrings.tr('customer_phone_invalid', lang);
-                                setDialogState(() => formError = msg);
-                                showDialogError(msg);
-                                return;
-                              }
-                              if (isEdit && existing.id <= 0) {
-                                final msg = AppStrings.tr('customer_invalid_id', lang);
-                                setDialogState(() => formError = msg);
-                                showDialogError(msg);
-                                return;
-                              }
-                              if (!isEdit && password.isEmpty) {
-                                final msg = AppStrings.tr('customer_password_required', lang);
-                                setDialogState(() => formError = msg);
-                                showDialogError(msg);
-                                return;
-                              }
-                              if ((!isEdit || password.isNotEmpty) && password.length < 6) {
-                                final msg = AppStrings.tr('customer_password_min', lang);
-                                setDialogState(() => formError = msg);
-                                showDialogError(msg);
-                                return;
-                              }
+                                      if (name.isEmpty || phoneRaw.isEmpty) {
+                                        final msg = AppStrings.tr(
+                                            'customer_name_phone_required', lang);
+                                        setDialogState(() => formError = msg);
+                                        showDialogError(msg);
+                                        return;
+                                      }
+                                      if (!IraqPhoneFormatter.isValidIraqMobile(
+                                          phoneRaw)) {
+                                        final msg = AppStrings.tr(
+                                            'customer_phone_invalid', lang);
+                                        setDialogState(() => formError = msg);
+                                        showDialogError(msg);
+                                        return;
+                                      }
+                                      if (isEdit && existing.id <= 0) {
+                                        final msg = AppStrings.tr(
+                                            'customer_invalid_id', lang);
+                                        setDialogState(() => formError = msg);
+                                        showDialogError(msg);
+                                        return;
+                                      }
+                                      if (!isEdit && password.isEmpty) {
+                                        final msg = AppStrings.tr(
+                                            'customer_password_required', lang);
+                                        setDialogState(() => formError = msg);
+                                        showDialogError(msg);
+                                        return;
+                                      }
+                                      if ((!isEdit || password.isNotEmpty) &&
+                                          password.length < 6) {
+                                        final msg = AppStrings.tr(
+                                            'customer_password_min', lang);
+                                        setDialogState(() => formError = msg);
+                                        showDialogError(msg);
+                                        return;
+                                      }
 
-                              setDialogState(() {
-                                saving = true;
-                                formError = null;
-                              });
-                              var succeeded = false;
-                              try {
-                                final payload = <String, dynamic>{
-                                  'name': name,
-                                  'phone': phone,
-                                  'city': city,
-                                  'is_active': isActive,
-                                  if (email.isNotEmpty) 'email': email,
-                                  if (password.isNotEmpty) 'password': password,
-                                };
-                                if (isEdit) {
-                                  await widget.api.updateCustomer(existing.id, payload);
-                                } else {
-                                  await widget.api.createCustomer(payload);
-                                }
-                                succeeded = true;
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                _showSnack(
-                                  AppStrings.tr(isEdit ? 'customer_updated' : 'customer_created', lang),
-                                );
-                                // Reload after close so a slow list fetch never holds the spinner.
-                                try {
-                                  await _loadFromBackend();
-                                } catch (_) {}
-                              } catch (e) {
-                                if (!ctx.mounted) return;
-                                final msg = e.toString();
-                                setDialogState(() => formError = msg);
-                                showDialogError(msg);
-                              } finally {
-                                // Always clear spinner on error; on success dialog is already closed.
-                                if (!succeeded && ctx.mounted) {
-                                  setDialogState(() => saving = false);
-                                }
-                              }
-                            },
-                      child: saving
-                          ? SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : Text(AppStrings.tr(isEdit ? 'save' : 'add', lang)),
+                                      setDialogState(() {
+                                        saving = true;
+                                        formError = null;
+                                      });
+                                      var succeeded = false;
+                                      try {
+                                        final payload = <String, dynamic>{
+                                          'name': name,
+                                          'phone': phone,
+                                          'city': city,
+                                          'is_active': isActive,
+                                          if (email.isNotEmpty) 'email': email,
+                                          if (password.isNotEmpty)
+                                            'password': password,
+                                        };
+                                        if (isEdit) {
+                                          await widget.api
+                                              .updateCustomer(existing.id, payload);
+                                        } else {
+                                          await widget.api.createCustomer(payload);
+                                        }
+                                        succeeded = true;
+                                        if (ctx.mounted) Navigator.pop(ctx);
+                                        _showSnack(
+                                          AppStrings.tr(
+                                            isEdit
+                                                ? 'customer_updated'
+                                                : 'customer_created',
+                                            lang,
+                                          ),
+                                        );
+                                        try {
+                                          await _loadFromBackend();
+                                        } catch (_) {}
+                                      } catch (e) {
+                                        if (!ctx.mounted) return;
+                                        final msg = e.toString();
+                                        setDialogState(() => formError = msg);
+                                        showDialogError(msg);
+                                      } finally {
+                                        if (!succeeded && ctx.mounted) {
+                                          setDialogState(() => saving = false);
+                                        }
+                                      }
+                                    },
+                              child: saving
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Text(
+                                      AppStrings.tr(isEdit ? 'save' : 'add', lang),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

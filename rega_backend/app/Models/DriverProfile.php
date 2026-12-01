@@ -65,5 +65,10 @@ class DriverProfile extends Model
     {
         return $this->hasMany(DriverDocument::class);
     }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(DriverSchedule::class);
+    }
 }
 

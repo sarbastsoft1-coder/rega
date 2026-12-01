@@ -587,7 +587,7 @@ class AppStrings {
       'en': 'Active',
     },
     'vendor_status_blocked': {
-      'ku': 'مسدود',
+      'ku': 'بلۆک',
       'ar': 'محظور',
       'en': 'Blocked',
     },
@@ -994,10 +994,10 @@ class AppStrings {
     'password_optional': {'ku': 'وشەی نهێنی (ئارەزوومەندانە)', 'ar': 'كلمة المرور (اختياري)', 'en': 'Password (optional)'},
     'password_required_label': {'ku': 'وشەی نهێنی *', 'ar': 'كلمة المرور *', 'en': 'Password *'},
     'password_new_optional': {'ku': 'وشەی نهێنی نوێ (ئارەزوومەندانە)', 'ar': 'كلمة مرور جديدة (اختياري)', 'en': 'New password (optional)'},
-    'block_account': {'ku': 'مسدودکردنی هەژمار (Block)', 'ar': 'حظر الحساب', 'en': 'Block account'},
+    'block_account': {'ku': 'بلۆک کردنی هەژمار (Block)', 'ar': 'حظر الحساب', 'en': 'Block account'},
     'account_active': {'ku': 'هەژمار چالاکە', 'ar': 'الحساب نشط', 'en': 'Account is active'},
     'account_blocked_hint': {
-      'ku': 'مسدودە — دەبێت پەیوەندی بە ئادمین بکات (WhatsApp/Telegram)',
+      'ku': 'بلۆکە — دەبێت پەیوەندی بە ئادمین بکات (WhatsApp/Telegram)',
       'ar': 'محظور — يجب التواصل مع المشرف (WhatsApp/Telegram)',
       'en': 'Blocked — must contact admin (WhatsApp/Telegram)',
     },
@@ -1015,6 +1015,11 @@ class AppStrings {
     'orders_count_suffix': {'ku': 'داواکاری', 'ar': 'طلب', 'en': 'orders'},
     'showing_of': {'ku': 'نمایش {shown} لە {total} {unit}', 'ar': 'عرض {shown} من {total} {unit}', 'en': 'Showing {shown} of {total} {unit}'},
     'search_system': {'ku': '...گەڕان لە ناو سیستەمدا', 'ar': '...البحث في النظام', 'en': 'Search the system...'},
+    'search_type_to_find': {
+      'ku': 'ناو، مۆبایل یان داواکاری بنووسە بۆ گەڕان',
+      'ar': 'اكتب الاسم أو الهاتف أو الطلب للبحث',
+      'en': 'Type a name, phone, or order to search',
+    },
     'no_results': {'ku': 'هیچ ئەنجامێک نەدۆزرایەوە', 'ar': 'لم يتم العثور على نتائج', 'en': 'No results found'},
     'notifications': {'ku': 'ئاگادارکردنەوەکان', 'ar': 'الإشعارات', 'en': 'Notifications'},
     'mark_all_read': {'ku': 'هەمووی بخوێنەرەوە', 'ar': 'تحديد الكل كمقروء', 'en': 'Mark all read'},

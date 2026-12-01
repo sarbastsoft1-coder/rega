@@ -19,7 +19,7 @@ class AccountBlockedException implements Exception {
     final contact = body['contact'];
     return AccountBlockedException(
       message: (body['message'] ??
-              'هەژمارەکەت مسدود کراوە. تکایە پەیوەندی بە یارمەتی پشتگیری بکە لە ڕێگەی واتسئاپ.')
+              'هەژمارەکەت بلۆک کراوە. تکایە پەیوەندی بە یارمەتی پشتگیری بکە لە ڕێگەی واتسئاپ.')
           .toString(),
       contact: contact is Map<String, dynamic>
           ? contact
@@ -120,7 +120,7 @@ class BlockedAccountContacts {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    t('هەژمارەکەت مسدود کراوە'),
+                    t('هەژمارەکەت بلۆک کراوە'),
                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
                   ),
                 ),
@@ -134,7 +134,7 @@ class BlockedAccountContacts {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      t('هەژمارەکەت لەلایەن بەڕێوەبەرەوە مسدود کراوە. تکایە پەیوەندی بە یارمەتی پشتگیری بکە لە ڕێگەی واتسئاپ.'),
+                      t('هەژمارەکەت لەلایەن بەڕێوەبەرەوە بلۆک کراوە. تکایە پەیوەندی بە یارمەتی پشتگیری بکە لە ڕێگەی واتسئاپ.'),
                       style: const TextStyle(fontWeight: FontWeight.w600, height: 1.5, fontSize: 14),
                     ),
                     const SizedBox(height: 18),
