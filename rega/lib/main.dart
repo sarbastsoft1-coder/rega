@@ -16,10 +16,8 @@ import 'package:screen_protector/screen_protector.dart'; // 🔒 بۆ ڕێگری
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' show MapboxOptions;
 import 'live_order_tracker.dart';
 import 'map/mapbox_geocoding.dart';
-import 'map/mapbox_tiles.dart';
 import 'map/rega_map_styles.dart';
 import 'customer_api_service.dart';
 import 'blocked_account.dart';
@@ -48,12 +46,6 @@ export 'models/customer_models.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Mapbox Standard (2026) — web + Android/iOS (mapbox_maps_flutter v3).
-  if (MapboxTiles.accessToken.isNotEmpty) {
-    try {
-      MapboxOptions.setAccessToken(MapboxTiles.accessToken);
-    } catch (_) {}
-  }
   // Native only — lock-screen push + 3s in-app banner.
   if (!kIsWeb) {
     await PushNotifications.instance.init();
@@ -1057,7 +1049,7 @@ class _MainScreenState extends State<MainScreen> {
                 onPressed: _checkVpnStatus,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: RC.bg(Color(0xFFFAC800)),
-                  foregroundColor: RC.fg(Colors.black),
+                  foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
@@ -1113,7 +1105,7 @@ class _MainScreenState extends State<MainScreen> {
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: RC.bg(Color(0xFFFAC800)),
-                  foregroundColor: RC.fg(Colors.black),
+                  foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
@@ -2237,7 +2229,7 @@ class _MainScreenState extends State<MainScreen> {
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: RC.bg(const Color(0xFFFAC800)),
-                    foregroundColor: RC.fg(Colors.black),
+                    foregroundColor: Colors.black,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     elevation: 0,
@@ -2392,7 +2384,7 @@ class _MainScreenState extends State<MainScreen> {
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: RC.bg(Color(0xFFFAC800)),
-                    foregroundColor: RC.fg(Colors.black),
+                    foregroundColor: Colors.black,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -2522,7 +2514,7 @@ class _MainScreenState extends State<MainScreen> {
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: RC.bg(Color(0xFFFAC800)),
-                  foregroundColor: RC.fg(Colors.black),
+                  foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   elevation: 2,
@@ -2667,7 +2659,7 @@ class _MainScreenState extends State<MainScreen> {
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: RC.bg(Color(0xFFFAC800)),
-                    foregroundColor: RC.fg(Colors.black),
+                    foregroundColor: Colors.black,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
                     elevation: 0,
@@ -3020,7 +3012,7 @@ class _MainScreenState extends State<MainScreen> {
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: RC.bg(const Color(0xFFFAC800)),
-                  foregroundColor: RC.fg(Colors.black),
+                  foregroundColor: Colors.black,
                   elevation: 2,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                 ),
@@ -3141,9 +3133,11 @@ class _MainScreenState extends State<MainScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        onPressed: () async {
-                          await _showLocationPicker(jumpToGps: true);
-                          setSheetState(() {});
+                        onPressed: () {
+                          final fix = _startLiveGpsFix();
+                          _showLocationPicker(jumpToGps: true, gpsFix: fix).then((_) {
+                            setSheetState(() {});
+                          });
                         },
                         child: Text(
                           tx('دیاری کردنی شوێن'),
@@ -3186,7 +3180,7 @@ class _MainScreenState extends State<MainScreen> {
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: RC.bg(const Color(0xFFFAC800)),
-                          foregroundColor: RC.fg(Colors.black),
+                          foregroundColor: Colors.black,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),
@@ -3222,7 +3216,10 @@ class _MainScreenState extends State<MainScreen> {
   ///
   /// [jumpToGps] — true when opened from the home yellow GPS button: immediately
   /// lock onto the best live device fix (2026 high-accuracy + refine).
-  Future<void> _showLocationPicker({bool jumpToGps = false}) async {
+  Future<void> _showLocationPicker({
+    bool jumpToGps = false,
+    Future<Position?>? gpsFix,
+  }) async {
     final hasSavedPin = _pinnedCustomerLat != null && _pinnedCustomerLng != null;
     final isLegacySayyidKhalilDefault = hasSavedPin &&
         (_pinnedCustomerLat! - 34.6836).abs() < 0.0005 &&
@@ -3397,6 +3394,7 @@ class _MainScreenState extends State<MainScreen> {
                             allowIraqWide: true,
                             autoLocateOnStart: shouldAutoLocate,
                             forcePreciseGps: jumpToGps || shouldAutoLocate,
+                            initialGpsFix: gpsFix,
                             controller: pickerController,
                             initialStyle: RegaMapStyles.defaultPicker,
                             showTopChrome: false,
@@ -3415,7 +3413,7 @@ class _MainScreenState extends State<MainScreen> {
                             child: ElevatedButton(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: RC.bg(const Color(0xFFFAC800)),
-                                foregroundColor: RC.fg(Colors.black),
+                                foregroundColor: Colors.black,
                                 elevation: 6,
                                 shadowColor: Colors.black38,
                                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -3430,7 +3428,7 @@ class _MainScreenState extends State<MainScreen> {
                                   Icon(
                                     Icons.check_rounded,
                                     size: 22,
-                                    color: RC.fg(Colors.black),
+                                    color: Colors.black,
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
@@ -3438,7 +3436,7 @@ class _MainScreenState extends State<MainScreen> {
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w900,
-                                      color: RC.fg(Colors.black),
+                                      color: Colors.black,
                                     ),
                                   ),
                                 ],
@@ -3685,7 +3683,7 @@ class _MainScreenState extends State<MainScreen> {
                                     color: RC.bg(Color(0xFFFAC800)),
                                     shape: BoxShape.circle,
                                   ),
-                                  child: Icon(c['icon'] as IconData, size: 20, color: RC.fg(Colors.black)),
+                                  child: Icon(c['icon'] as IconData, size: 20, color: Colors.black),
                                 ),
                                 title: Text(
                                   tx(_homeCatTitle(c)),
@@ -3739,8 +3737,8 @@ class _MainScreenState extends State<MainScreen> {
                               children: matchedCats.map((c) {
                                 return ActionChip(
                                   backgroundColor: RC.bg(Color(0xFFFAC800)),
-                                  label: Text(tx(_homeCatTitle(c)), style: TextStyle(fontWeight: FontWeight.bold, color: RC.fg(Colors.black), fontSize: 12)),
-                                  avatar: Icon(c['icon'] as IconData, size: 16, color: RC.fg(Colors.black)),
+                                  label: Text(tx(_homeCatTitle(c)), style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black, fontSize: 12)),
+                                  avatar: Icon(c['icon'] as IconData, size: 16, color: Colors.black),
                                   onPressed: () {
                                     Navigator.pop(context);
                                     _openHomeCategory(c);
@@ -3811,7 +3809,7 @@ class _MainScreenState extends State<MainScreen> {
                                       color: RC.bg(Color(0xFFFAC800)),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
-                                    child: Text(tx('سەردان'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: RC.fg(Colors.black))),
+                                    child: Text(tx('سەردان'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black)),
                                   ),
                                   onTap: () {
                                     Navigator.pop(context);
@@ -3887,7 +3885,7 @@ class _MainScreenState extends State<MainScreen> {
                                       ElevatedButton(
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: RC.bg(Color(0xFFFAC800)),
-                                          foregroundColor: RC.fg(Colors.black),
+                                          foregroundColor: Colors.black,
                                           elevation: 0,
                                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -4158,7 +4156,7 @@ class _MainScreenState extends State<MainScreen> {
         style: TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 12,
-          color: isSelected ? RC.bg(Colors.black) : RC.bg(Colors.grey.shade700),
+          color: isSelected ? Colors.black : RC.fg(Colors.grey.shade700),
         ),
       ),
       selected: isSelected,
@@ -4407,67 +4405,67 @@ class _MainScreenState extends State<MainScreen> {
       );
     }
 
-    return Expanded(
-      // On S24-class widths keep flex closer so the yellow pill doesn't crush neighbors.
-      flex: isSelected ? (compact ? 3 : 2) : (compact ? 2 : 1),
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          _goTab(index);
-          if (index == 3) {
-            _syncCustomerOrdersFromBackend();
-          }
-        },
-        splashColor: pillYellow.withValues(alpha: 0.2),
-        highlightColor: Colors.transparent,
-        borderRadius: BorderRadius.circular(50),
-        child: Align(
-          alignment: Alignment.center,
-          widthFactor: 1.0,
-          heightFactor: 1.0,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            // Clip.none so the cart count badge is not cut into a blob.
-            clipBehavior: Clip.none,
-            padding: EdgeInsets.symmetric(
-              horizontal: isSelected
-                  ? (compact ? 8 : (phone ? 14 : 16))
-                  : (compact ? 2 : (phone ? 4 : 8)),
-              vertical: compact ? 8 : (phone ? 10 : 12),
-            ),
-            decoration: BoxDecoration(
-              color: isSelected ? pillYellow : Colors.transparent,
-              borderRadius: BorderRadius.circular(50),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                iconWidget,
-                if (isSelected) ...[
-                  SizedBox(width: compact ? 4 : (phone ? 6 : 8)),
-                  Flexible(
-                    child: Text(
-                      tx(label),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      softWrap: false,
-                      style: TextStyle(
-                        color: iconColor,
-                        fontSize: compact ? 11.5 : (phone ? 13 : 14),
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
+    // Selected tab is only as wide as the icon + label. Unselected icons
+    // share whatever width is left, so the yellow capsule stays snug.
+    final pill = InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        _goTab(index);
+        if (index == 3) {
+          _syncCustomerOrdersFromBackend();
+        }
+      },
+      splashColor: pillYellow.withValues(alpha: 0.2),
+      highlightColor: Colors.transparent,
+      borderRadius: BorderRadius.circular(50),
+      child: Align(
+        alignment: Alignment.center,
+        heightFactor: 1.0,
+        widthFactor: isSelected ? 1.0 : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          // Clip.none so the cart count badge is not cut into a blob.
+          clipBehavior: Clip.none,
+          padding: EdgeInsets.symmetric(
+            horizontal: isSelected
+                ? (compact ? 8 : (phone ? 10 : 12))
+                : (compact ? 2 : 4),
+            vertical: compact ? 6 : (phone ? 7 : 8),
+          ),
+          decoration: BoxDecoration(
+            color: isSelected ? pillYellow : Colors.transparent,
+            borderRadius: BorderRadius.circular(50),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              iconWidget,
+              if (isSelected) ...[
+                const SizedBox(width: 4),
+                Text(
+                  tx(label),
+                  maxLines: 1,
+                  overflow: TextOverflow.fade,
+                  softWrap: false,
+                  style: TextStyle(
+                    color: iconColor,
+                    fontSize: compact ? 12 : (phone ? 13.5 : 14),
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    height: 1.0,
                   ),
-                ],
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),
     );
+
+    if (isSelected) return pill;
+    return Expanded(child: pill);
   }
 
   Widget _buildDefaultTextLogo() {
@@ -4653,9 +4651,10 @@ class _MainScreenState extends State<MainScreen> {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () => _openSharedDeliveryPlace(
-                  jumpToGps: !_hasDeliveryPlaceChosen,
-                ),
+                onTap: () {
+                  final fix = _startLiveGpsFix();
+                  _openSharedDeliveryPlace(jumpToGps: true, gpsFix: fix);
+                },
                 onLongPress: _showCityAndPlacePicker,
                 borderRadius: BorderRadius.circular(50),
                 child: Container(
@@ -4749,9 +4748,23 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  /// Starts the browser GPS prompt in this turn. Must be called from the tap,
+  /// before any await, or the phone returns a city-center IP location.
+  Future<Position?> _startLiveGpsFix() {
+    return regaResolveCurrentPosition(
+      precise: true,
+      allowLastKnown: false,
+      refineFor: const Duration(seconds: 6),
+      timeLimit: const Duration(seconds: 14),
+    );
+  }
+
   /// Single entry for home GPS button + place pill — one shared pin / label.
-  Future<void> _openSharedDeliveryPlace({required bool jumpToGps}) async {
-    await _showLocationPicker(jumpToGps: jumpToGps);
+  Future<void> _openSharedDeliveryPlace({
+    required bool jumpToGps,
+    Future<Position?>? gpsFix,
+  }) async {
+    await _showLocationPicker(jumpToGps: jumpToGps, gpsFix: gpsFix);
     if (mounted) setState(() {});
   }
 
@@ -4883,7 +4896,7 @@ class _MainScreenState extends State<MainScreen> {
                                       color: gold,
                                       shape: BoxShape.circle,
                                     ),
-                                    child: Icon(Icons.check_rounded, size: 14, color: RC.fg(Colors.black)),
+                                    child: Icon(Icons.check_rounded, size: 14, color: Colors.black),
                                   ),
                               ],
                             ),
@@ -4897,16 +4910,15 @@ class _MainScreenState extends State<MainScreen> {
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: RC.bg(gold),
-                    foregroundColor: RC.fg(Colors.black),
+                    foregroundColor: Colors.black,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  onPressed: () async {
+                    onPressed: () {
                     Navigator.pop(ctx);
-                    await _openSharedDeliveryPlace(
-                      jumpToGps: !_hasDeliveryPlaceChosen,
-                    );
+                    final fix = _startLiveGpsFix();
+                    _openSharedDeliveryPlace(jumpToGps: true, gpsFix: fix);
                   },
                   icon: const Icon(Icons.map_rounded),
                   label: Text(
@@ -4940,7 +4952,8 @@ class _MainScreenState extends State<MainScreen> {
           deliveryLat: _pinnedCustomerLat,
           deliveryLng: _pinnedCustomerLng,
           onPickAddress: () async {
-            await _showLocationPicker(jumpToGps: true);
+            final fix = _startLiveGpsFix();
+            await _showLocationPicker(jumpToGps: true, gpsFix: fix);
             final label = _deliveryDisplayLabel;
             if (label == _t('شوێنی گەیاندن هەڵبژێرە')) return null;
             return label;
@@ -4990,7 +5003,7 @@ class _MainScreenState extends State<MainScreen> {
                 IconButton(
                   onPressed: _openSearchModal,
                   visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
-                  icon: Icon(Icons.search_rounded, color: RC.fg(Colors.black), size: iconSz),
+                  icon: Icon(Icons.search_rounded, color: Colors.black, size: iconSz),
                 ),
 
                 // Logo Center Badge
@@ -5008,7 +5021,7 @@ class _MainScreenState extends State<MainScreen> {
                     IconButton(
                       onPressed: _openNotificationsModal,
                       visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
-                      icon: Icon(Icons.notifications_rounded, color: RC.fg(Colors.black), size: iconSz),
+                      icon: Icon(Icons.notifications_rounded, color: Colors.black, size: iconSz),
                     ),
                     if (_unreadNotificationCount > 0)
                       Positioned(
@@ -5280,7 +5293,7 @@ class _MainScreenState extends State<MainScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
-                            color: RC.fg(Colors.black),
+                            color: Colors.black,
                           ),
                         ),
                       ),
@@ -5442,7 +5455,7 @@ class _MainScreenState extends State<MainScreen> {
                 child: Text(
                   tx(store.name),
                   style: TextStyle(
-                    color: RC.fg(Colors.black),
+                    color: Colors.black,
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
                     height: 1.15,
@@ -5500,7 +5513,7 @@ class _MainScreenState extends State<MainScreen> {
                   left: 10,
                   child: IconButton(
                     style: IconButton.styleFrom(backgroundColor: RC.bg(Colors.white).withOpacity(0.9)),
-                    icon: Icon(isFav ? Icons.favorite : Icons.favorite_border, color: isFav ? RC.fg(Colors.red) : RC.bg(Colors.black), size: 20),
+                    icon: Icon(isFav ? Icons.favorite : Icons.favorite_border, color: isFav ? RC.fg(Colors.red) : RC.fg(Colors.black), size: 20),
                     onPressed: () {
                       setState(() {
                         if (isFav) {
@@ -5778,44 +5791,44 @@ class _MainScreenState extends State<MainScreen> {
                                     textDirection: TextDirection.rtl,
                                     children: [
                                       // ⭐ ڕێژەی ئەستێرە لە ١٠
-                                      Icon(Icons.star_rounded, color: RC.fg(Colors.black), size: 16),
+                                      Icon(Icons.star_rounded, color: Colors.black, size: 16),
                                       const SizedBox(width: 4),
                                       Text(
                                         tx(ratingText),
-                                        style: TextStyle(
-                                          color: RC.fg(Colors.black),
+                                        style: const TextStyle(
+                                          color: Colors.black,
                                           fontSize: 12,
                                           fontWeight: FontWeight.w900,
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      Text(tx('•'), style: TextStyle(color: RC.fg(Colors.black).withOpacity(0.35), fontWeight: FontWeight.bold, fontSize: 13)),
+                                      Text(tx('•'), style: TextStyle(color: Colors.black.withOpacity(0.35), fontWeight: FontWeight.bold, fontSize: 13)),
                                       const SizedBox(width: 8),
 
                                       // 🚲 نرخی گەیاندنی ماتۆرسوار
-                                      Icon(Icons.directions_bike_rounded, color: RC.fg(Colors.black), size: 16),
+                                      Icon(Icons.directions_bike_rounded, color: Colors.black, size: 16),
                                       const SizedBox(width: 4),
                                       Text(
                                         store.isFreeDelivery || fee == 0
                                             ? tx('خۆڕایی')
                                             : tx('$fee د.ع'),
-                                        style: TextStyle(
-                                          color: RC.fg(Colors.black),
+                                        style: const TextStyle(
+                                          color: Colors.black,
                                           fontSize: 12,
                                           fontWeight: FontWeight.w900,
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      Text(tx('•'), style: TextStyle(color: RC.fg(Colors.black).withOpacity(0.35), fontWeight: FontWeight.bold, fontSize: 13)),
+                                      Text(tx('•'), style: TextStyle(color: Colors.black.withOpacity(0.35), fontWeight: FontWeight.bold, fontSize: 13)),
                                       const SizedBox(width: 8),
 
                                       // 📍 دووری کیلۆمەتر لە شوێنی کڕیار
-                                      Icon(Icons.location_on_rounded, color: RC.fg(Colors.black), size: 16),
+                                      Icon(Icons.location_on_rounded, color: Colors.black, size: 16),
                                       const SizedBox(width: 4),
                                       Text(
                                         tx(distanceLabel),
-                                        style: TextStyle(
-                                          color: RC.fg(Colors.black),
+                                        style: const TextStyle(
+                                          color: Colors.black,
                                           fontSize: 12,
                                           fontWeight: FontWeight.w900,
                                         ),
@@ -5982,7 +5995,7 @@ class _MainScreenState extends State<MainScreen> {
                                                 tx((cat['displayTitle'] as String?) ??
                                                     (cat['title'] as String)),
                                                 style: TextStyle(
-                                                  color: RC.fg(Colors.black),
+                                                  color: isDiscount ? Colors.white : Colors.black,
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w900,
                                                 ),
@@ -5992,7 +6005,7 @@ class _MainScreenState extends State<MainScreen> {
                                                 Icons.chevron_right,
                                                 textDirection: TextDirection.ltr,
                                                 size: 14,
-                                                color: RC.fg(Colors.black),
+                                                color: isDiscount ? Colors.white : Colors.black,
                                               ),
                                             ],
                                           ),
@@ -6210,7 +6223,7 @@ class _MainScreenState extends State<MainScreen> {
                                                             child: Icon(
                                                               Icons.add,
                                                               size: 24,
-                                                              color: RC.fg(Colors.black),
+                                                              color: Colors.black,
                                                             ),
                                                           ),
                                                         ),
@@ -6502,7 +6515,7 @@ class _MainScreenState extends State<MainScreen> {
                     color: RC.bg(const Color(0xFFFAC800)),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(icon, size: 16, color: RC.fg(Colors.black)),
+                  child: Icon(icon, size: 16, color: Colors.black),
                 ),
               );
             }
@@ -6828,7 +6841,7 @@ class _MainScreenState extends State<MainScreen> {
                     ? Colors.grey.shade300
                     : const Color(0xFFFAC800),
               ),
-              foregroundColor: RC.fg(Colors.black),
+              foregroundColor: Colors.black,
               elevation: _isOutsideServiceArea ? 0 : 2,
               shadowColor: RC.bg(Color(0xFFFAC800)).withOpacity(0.4),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -6842,7 +6855,7 @@ class _MainScreenState extends State<MainScreen> {
                     height: 26,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.8,
-                      color: RC.fg(Colors.black87),
+                      color: Colors.black87,
                     ),
                   )
                 : Row(
@@ -6930,15 +6943,17 @@ class _MainScreenState extends State<MainScreen> {
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: RC.bg(const Color(0xFFFAC800)),
-                foregroundColor: RC.fg(Colors.black),
+                foregroundColor: Colors.black,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              onPressed: () async {
-                await _openSharedDeliveryPlace(jumpToGps: true);
-                if (mounted) await _refreshOutsideServiceAreaStatus();
+              onPressed: () {
+                final fix = _startLiveGpsFix();
+                _openSharedDeliveryPlace(jumpToGps: true, gpsFix: fix).then((_) {
+                  if (mounted) _refreshOutsideServiceAreaStatus();
+                });
               },
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -6946,7 +6961,7 @@ class _MainScreenState extends State<MainScreen> {
                   Icon(
                     Icons.location_on_rounded,
                     size: 18,
-                    color: RC.fg(Colors.black),
+                    color: Colors.black,
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -6954,7 +6969,7 @@ class _MainScreenState extends State<MainScreen> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
-                      color: RC.fg(Colors.black),
+                      color: Colors.black,
                     ),
                   ),
                 ],
@@ -7305,8 +7320,8 @@ class _MainScreenState extends State<MainScreen> {
                   style: TextStyle(
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                     color: isSelected
-                        ? RC.bg(Colors.black)
-                        : RC.bg(Colors.grey.shade600),
+                        ? Colors.black
+                        : RC.fg(Colors.grey.shade600),
                     fontSize: compact ? 11 : 12.5,
                     height: 1.1,
                   ),
@@ -7329,8 +7344,8 @@ class _MainScreenState extends State<MainScreen> {
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         color: isSelected
-                            ? RC.bg(Colors.black)
-                            : RC.bg(Colors.grey.shade700),
+                            ? Colors.black
+                            : RC.fg(Colors.grey.shade700),
                         fontSize: compact ? 9.5 : 10.5,
                         height: 1.2,
                       ),
@@ -7525,7 +7540,7 @@ class _MainScreenState extends State<MainScreen> {
             style: TextStyle(
               fontWeight: isGrand ? FontWeight.bold : FontWeight.normal,
               fontSize: isGrand ? 16 : 14,
-              color: isGreen ? RC.bg(Colors.green) : RC.bg(Colors.black87),
+              color: isGreen ? RC.fg(Colors.green) : RC.fg(Colors.black87),
             ),
           ),
         ),
@@ -7536,7 +7551,7 @@ class _MainScreenState extends State<MainScreen> {
           style: TextStyle(
             fontWeight: FontWeight.bold, 
             fontSize: isGrand ? 18 : 14,
-            color: isGrand ? RC.bg(Color(0xFFB45309)) : (isGreen ? RC.bg(Colors.green) : RC.bg(Colors.black87)),
+            color: isGrand ? RC.fg(Color(0xFFB45309)) : (isGreen ? RC.fg(Colors.green) : RC.fg(Colors.black87)),
           ),
         ),
       ],

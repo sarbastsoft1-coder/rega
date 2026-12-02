@@ -18,8 +18,6 @@ import 'iraq_phone_formatter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'service_area.dart';
 
-import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' show MapboxOptions;
-import 'map/mapbox_tiles.dart';
 import 'rega_i18n.dart';
 import 'rega_colors.dart';
 import 'services/push_notifications.dart';
@@ -40,11 +38,6 @@ export 'screens/auth_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (MapboxTiles.accessToken.isNotEmpty) {
-    try {
-      MapboxOptions.setAccessToken(MapboxTiles.accessToken);
-    } catch (_) {}
-  }
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -1414,9 +1407,9 @@ class _DriverMainScreenState extends State<DriverMainScreen>
       SnackBar(
         content: Text(
           tx(msg),
-          style: TextStyle(
+          style: const TextStyle(
             fontWeight: FontWeight.bold,
-            color: RC.fg(Colors.black),
+            color: Colors.black,
           ),
         ),
         backgroundColor: RC.bg(const Color(0xFF00E676)),
@@ -2289,7 +2282,7 @@ class _DriverMainScreenState extends State<DriverMainScreen>
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: RC.bg(const Color(0xFF00E676)),
-                foregroundColor: RC.fg(Colors.black),
+                foregroundColor: Colors.black,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
@@ -4954,64 +4947,63 @@ class _DriverMainScreenState extends State<DriverMainScreen>
     final phone = RegaResponsive.isPhone(context);
     const pillGreen = Color(0xFF16A34A);
 
-    return Expanded(
-      flex: isSelected ? (phone ? 3 : 2) : 2,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          _goTab(index);
-        },
-        splashColor: pillGreen.withValues(alpha: 0.2),
-        highlightColor: Colors.transparent,
-        borderRadius: BorderRadius.circular(50),
-        child: Align(
-          alignment: Alignment.center,
-          heightFactor: 1.0,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            padding: EdgeInsets.symmetric(
-              horizontal: isSelected ? (phone ? 10 : 14) : 8,
-              vertical: 9,
-            ),
-            decoration: BoxDecoration(
-              color: isSelected ? pillGreen : Colors.transparent,
-              borderRadius: BorderRadius.circular(50),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    isSelected ? activeIcon : icon,
-                    color: isSelected
-                        ? Colors.white
-                        : RC.fg(const Color(0xFF0F172A)),
-                    size: phone ? 20 : 22,
-                  ),
-                  if (isSelected) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      tx(label),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: phone ? 12 : 13,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ],
-                ],
+    final pill = InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        _goTab(index);
+      },
+      splashColor: pillGreen.withValues(alpha: 0.2),
+      highlightColor: Colors.transparent,
+      borderRadius: BorderRadius.circular(50),
+      child: Align(
+        alignment: Alignment.center,
+        heightFactor: 1.0,
+        widthFactor: isSelected ? 1.0 : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.symmetric(
+            horizontal: isSelected ? (phone ? 10 : 12) : 6,
+            vertical: phone ? 7 : 8,
+          ),
+          decoration: BoxDecoration(
+            color: isSelected ? pillGreen : Colors.transparent,
+            borderRadius: BorderRadius.circular(50),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                isSelected ? activeIcon : icon,
+                color: isSelected
+                    ? Colors.white
+                    : RC.fg(const Color(0xFF0F172A)),
+                size: phone ? 24 : 26,
               ),
-            ),
+              if (isSelected) ...[
+                const SizedBox(width: 4),
+                Text(
+                  tx(label),
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: phone ? 13 : 14,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.2,
+                    height: 1.0,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
     );
+
+    if (isSelected) return pill;
+    return Expanded(child: pill);
   }
 }
 

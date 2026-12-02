@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'blocked_account.dart';
@@ -32,6 +33,7 @@ class CustomerApiService {
 
   static String get baseUrl => RegaApiHost.apiV1;
   static const String _tokenKey = 'rega_customer_sanctum_token';
+  static const FlutterSecureStorage _secure = FlutterSecureStorage();
 
   String? _token;
 
@@ -43,15 +45,27 @@ class CustomerApiService {
         if (_token != null && _token!.isNotEmpty) 'Authorization': 'Bearer $_token',
       };
 
+  Map<String, String> authHeaders() => _headers();
+
   Future<void> initToken() async {
     try {
+      _token = await _secure.read(key: _tokenKey);
+      if (_token != null && _token!.isNotEmpty) return;
       final prefs = await SharedPreferences.getInstance();
-      _token = prefs.getString(_tokenKey);
+      final legacy = prefs.getString(_tokenKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        _token = legacy;
+        await _secure.write(key: _tokenKey, value: legacy);
+        await prefs.remove(_tokenKey);
+      }
     } catch (_) {}
   }
 
   Future<void> clearToken() async {
     _token = null;
+    try {
+      await _secure.delete(key: _tokenKey);
+    } catch (_) {}
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_tokenKey);
@@ -60,12 +74,14 @@ class CustomerApiService {
 
   Future<void> _persistToken(String tok) async {
     _token = tok;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_tokenKey, tok);
+    try {
+      await _secure.write(key: _tokenKey, value: tok);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_tokenKey);
+    } catch (_) {}
   }
 
-  /// Login (allowRegister=false) or register (allowRegister=true).
-  /// Always persists Sanctum token on success.
+  /// Password login or direct registration. Always persists Sanctum token on success.
   /// Throws on failure so the UI does not mark the user logged-in without a token.
   Future<Map<String, dynamic>?> authenticateOrRegister({
     required String name,
@@ -94,6 +110,49 @@ class CustomerApiService {
       return _register(name: trimmedName, phone: cleanPhone, password: pass);
     }
     return _login(phone: cleanPhone, password: pass);
+  }
+
+  Future<Map<String, dynamic>?> _register({
+    required String name,
+    required String phone,
+    required String password,
+  }) async {
+    final regRes = await http
+        .post(
+          Uri.parse('$baseUrl/auth/register'),
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'name': name,
+            'phone': phone,
+            'password': password,
+            'device_name': 'rega_customer_app',
+          }),
+        )
+        .timeout(const Duration(seconds: 8));
+
+    if (regRes.statusCode >= 200 && regRes.statusCode < 300) {
+      final body = regaJsonDecode(regRes.body) as Map<String, dynamic>;
+      final tok = body['data']?['token']?.toString();
+      if (tok != null && tok.isNotEmpty) {
+        await _persistToken(tok);
+        return body['data'] as Map<String, dynamic>?;
+      }
+      throw Exception('register_failed');
+    }
+
+    if (regRes.statusCode == 422) {
+      final body = regaJsonDecode(regRes.body) as Map<String, dynamic>;
+      final errors = body['errors'];
+      final phoneErr = errors is Map ? errors['phone'] : null;
+      if (phoneErr != null) {
+        throw Exception('phone_taken');
+      }
+    }
+
+    throw Exception('register_failed');
   }
 
   Future<Map<String, dynamic>?> _login({
@@ -135,50 +194,7 @@ class CustomerApiService {
     throw Exception('login_failed');
   }
 
-  Future<Map<String, dynamic>?> _register({
-    required String name,
-    required String phone,
-    required String password,
-  }) async {
-    final regRes = await http
-        .post(
-          Uri.parse('$baseUrl/auth/register'),
-          headers: {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'name': name,
-            'phone': phone,
-            'password': password,
-            'device_name': 'rega_customer_app',
-          }),
-        )
-        .timeout(const Duration(seconds: 8));
-
-    if (regRes.statusCode >= 200 && regRes.statusCode < 300) {
-      final body = regaJsonDecode(regRes.body) as Map<String, dynamic>;
-      final tok = body['data']?['token']?.toString();
-      if (tok != null && tok.isNotEmpty) {
-        await _persistToken(tok);
-        return body['data'] as Map<String, dynamic>?;
-      }
-      throw Exception('register_failed');
-    }
-
-    // Phone already taken (Laravel unique validation → 422).
-    if (regRes.statusCode == 422) {
-      final body = regaJsonDecode(regRes.body) as Map<String, dynamic>;
-      final errors = body['errors'];
-      final phoneErr = errors is Map ? errors['phone'] : null;
-      if (phoneErr != null) {
-        throw Exception('phone_taken');
-      }
-    }
-
-    throw Exception('register_failed');
-  }
-
+  /// Step 1 — request 6-digit OTP for customer password reset (phone must exist).
   /// WhatsApp OTP login — step 1: send Meta template to customer phone.
   Future<Map<String, dynamic>> requestWhatsAppLoginOtp(String phone) async {
     final cleanPhone = phone.trim().replaceAll(RegExp(r'\s+'), '');
@@ -290,7 +306,6 @@ class CustomerApiService {
     throw Exception('whatsapp_otp_verify_failed');
   }
 
-  /// Step 1 — request 6-digit OTP for customer password reset (phone must exist).
   Future<Map<String, dynamic>> requestPasswordResetOtp(String phone) async {
     final cleanPhone = phone.trim().replaceAll(RegExp(r'\s+'), '');
     if (!RegExp(r'^07\d{9}$').hasMatch(cleanPhone)) {
@@ -543,6 +558,10 @@ class CustomerApiService {
           ? (regaJsonDecode(res.body) as Map<String, dynamic>)
           : <String, dynamic>{};
       if (res.statusCode >= 200 && res.statusCode < 300 && body['success'] != false) {
+        final issued = body['token']?.toString();
+        if (issued != null && issued.isNotEmpty) {
+          await _persistToken(issued);
+        }
         return (body['data'] as Map<String, dynamic>?, null);
       }
       final msg = body['message']?.toString();

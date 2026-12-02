@@ -25,8 +25,6 @@ import 'state/vendor_session_notifier.dart';
 import 'iraq_phone_formatter.dart';
 import 'service_area.dart';
 
-import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' show MapboxOptions;
-import 'map/mapbox_tiles.dart';
 import 'rega_i18n.dart';
 import 'rega_colors.dart';
 import 'services/push_notifications.dart';
@@ -391,11 +389,6 @@ String t(String key) => Trans.get(key);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (MapboxTiles.accessToken.isNotEmpty) {
-    try {
-      MapboxOptions.setAccessToken(MapboxTiles.accessToken);
-    } catch (_) {}
-  }
   await Trans.loadSavedLang();
   await PushNotifications.instance.init();
   runApp(buildVendorProviders(child: const RegaVendorApp()));
@@ -2121,8 +2114,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     const idleGray = Color(0xFF8A929E);
     final Color accent = RC.fg(isSelected ? primeOrange : idleGray);
 
-    final double pillW = isSmallPhone ? 48 : (isWide ? 60 : 54);
-    final double pillH = compactH ? 28 : (isSmallPhone ? 31 : (isWide ? 36 : 34));
+    final double pillW = isSmallPhone ? 36 : (isWide ? 44 : 40);
+    final double pillH = compactH ? 26 : (isSmallPhone ? 28 : (isWide ? 32 : 30));
     final double iconSize = compactH ? 20 : (isSmallPhone ? 21 : (isWide ? 24 : 23));
     final double fontSize = compactH ? 10.5 : (isSmallPhone ? 10.5 : (isWide ? 12.5 : 12.0));
     final double indicatorW = isSmallPhone ? 24 : (isWide ? 32 : 28);
@@ -2783,7 +2776,7 @@ class _TopBarLogoWidget extends StatelessWidget {
   }
 
   Widget _buildLogoFallbackText() {
-    final effectiveColor = fallbackColor ?? RC.bg(Colors.white);
+    final effectiveColor = fallbackColor ?? Colors.white;
     return Column(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -8654,7 +8647,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         onChanged: onChanged,
         decoration: InputDecoration(
           hintText: txn(hint),
-          hintStyle: TextStyle(color: hintColor ?? RC.bgn(Colors.grey[400]), fontSize: 12),
+          hintStyle: TextStyle(color: hintColor ?? RC.fgn(Colors.grey[400]), fontSize: 12),
           filled: true,
           fillColor: RC.bg(Colors.white),
           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -10715,7 +10708,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Text(
                 tx(label),
                 style: TextStyle(
-                  color: selected ? RC.bg(Colors.white) : RC.fg(const Color(0xFF1F2937)),
+                  color: selected ? Colors.white : RC.fg(const Color(0xFF1F2937)),
                   fontWeight: FontWeight.w900,
                   fontSize: 13,
                 ),
@@ -10749,7 +10742,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Text(
               tx(label),
               style: TextStyle(
-                color: isSelected ? RC.bg(Colors.white) : RC.bgn(Colors.grey[800]),
+                color: isSelected ? Colors.white : RC.fg(const Color(0xFF1F2937)),
                 fontWeight: FontWeight.w900,
                 fontSize: 13,
               ),
