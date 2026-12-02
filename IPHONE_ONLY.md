@@ -53,6 +53,25 @@ After the archive is written, the job lists every entry's ZIP mode and **fails**
 if any entry lacks the owner-write bit, so a regression can never reach you.
 Framework binaries end up `0755`, data files `0644`, directories `0755`.
 
+### App installs but closes instantly (launch crash)
+
+`AppDelegate` used to call `FirebaseApp.configure()` unconditionally. When the
+bundle has no `GoogleService-Info.plist` — or a placeholder one — Firebase raises
+an Objective-C exception and iOS terminates the process, so tapping the icon
+flashes back to the home screen.
+
+Current behaviour:
+
+- `Runner.app` gets the plist during packaging **only if it is a real config**
+  (an app id containing `000000000000` is treated as a placeholder and skipped).
+- `configureFirebaseIfUsable()` verifies the bundled file before configuring;
+  otherwise Firebase stays disabled and only an `NSLog` line is written.
+- `PushNotifications.init()` cannot block `runApp`; failures are logged.
+
+Push notifications therefore need a real Firebase project: run
+`flutterfire configure` for the three bundle ids, commit each
+`GoogleService-Info.plist`, and rebuild. Until then the apps work without push.
+
 ---
 
 ## 2) Install on the iPhone with Sideloadly (free Apple ID)
