@@ -25,9 +25,18 @@ class PushBannerPayload {
   final Map<String, dynamic> data;
 }
 
+/// Placeholder `firebase_options.dart` / `GoogleService-Info.plist` values.
+/// Calling `Firebase.initializeApp` with these raises an Objective-C exception
+/// on iOS, which Dart `try/catch` cannot stop — the process is killed.
+bool regaFirebaseConfigIsReal() {
+  final id = DefaultFirebaseOptions.currentPlatform.appId;
+  return id.isNotEmpty && !id.contains('000000000000');
+}
+
 /// Background isolate handler — must be a top-level function.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  if (!regaFirebaseConfigIsReal()) return;
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   } catch (_) {}
@@ -78,6 +87,11 @@ class PushNotifications {
         }
       });
       _ready = true;
+      return;
+    }
+
+    if (!regaFirebaseConfigIsReal()) {
+      debugPrint('REGA push: Firebase disabled (placeholder config)');
       return;
     }
 

@@ -25,8 +25,16 @@ class PushBannerPayload {
   final Map<String, dynamic> data;
 }
 
+/// See customer `push_notifications.dart`: a placeholder app id must never
+/// reach the iOS Firebase SDK, or the process is killed on launch.
+bool regaFirebaseConfigIsReal() {
+  final id = DefaultFirebaseOptions.currentPlatform.appId;
+  return id.isNotEmpty && !id.contains('000000000000');
+}
+
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  if (!regaFirebaseConfigIsReal()) return;
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   } catch (_) {}
@@ -77,6 +85,11 @@ class PushNotifications {
         }
       });
       _ready = true;
+      return;
+    }
+
+    if (!regaFirebaseConfigIsReal()) {
+      debugPrint('REGA vendor push: Firebase disabled (placeholder config)');
       return;
     }
 
