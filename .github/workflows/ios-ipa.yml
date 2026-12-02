@@ -133,7 +133,7 @@ jobs:
         run: |
           set -euo pipefail
           set -o pipefail
-          flutter build ios --release --no-codesign \
+          flutter build ios --release --no-codesign --verbose \
             --build-name="1.0.${GITHUB_RUN_NUMBER}" \
             --build-number="${GITHUB_RUN_NUMBER}" \
             --dart-define=REGA_API_HOST="$API_HOST" \
@@ -158,11 +158,25 @@ jobs:
           echo "captured: $MSG"
 
           # Annotations are readable from the public check-runs API, unlike the
-          # job log. Publish the tail of the build log there for offline triage.
-          RAW=$(sed -e 's/\x1b\[[0-9;]*m//g' "$LOG" 2>/dev/null | tail -n 80 | tr -d '\r' | tail -c 6000 || true)
-          [ -z "$RAW" ] && RAW="no build log available"
-          ENC=$(printf '%s\n' "$RAW" | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
-          echo "::error title=ios-build-log::${ENC}"
+          # job log. Publish error lines and the log tail there for triage.
+          emit() {
+            local title="$1" text="$2" enc
+            enc=$(printf '%s\n' "$text" | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=${title}::${enc}"
+          }
+          CLEAN="$RUNNER_TEMP/build_clean.log"
+          sed -e 's/\x1b\[[0-9;]*m//g' "$LOG" 2>/dev/null | tr -d '\r' > "$CLEAN" || true
+          ERRS=$(grep -i -E "error:|fatal error|BUILD FAILED|requires a development team|not found for" "$CLEAN" 2>/dev/null | tail -n 40 || true)
+          [ -z "$ERRS" ] && ERRS="(no error lines in log)"
+          emit "ios-errors" "$ERRS"
+          rm -f "$RUNNER_TEMP"/rega_chunk_* 2>/dev/null || true
+          tail -n 300 "$CLEAN" 2>/dev/null | split -l 100 - "$RUNNER_TEMP/rega_chunk_" 2>/dev/null || true
+          i=1
+          for f in "$RUNNER_TEMP"/rega_chunk_*; do
+            [ -f "$f" ] || continue
+            emit "ios-tail-${i}" "$(cat "$f")"
+            i=$((i + 1))
+          done
 
       - name: Upload build diagnostics
         if: failure()
