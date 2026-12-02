@@ -130,6 +130,8 @@ jobs:
         env:
           API_HOST: ${{ inputs.api_host || 'https://api.72.60.38.165.sslip.io' }}
           MAPBOX_TOKEN: ${{ inputs.mapbox_token || '' }}
+          APP_LABEL: ${{ steps.app.outputs.label }}
+          APP_NAME: ${{ steps.app.outputs.name }}
         run: |
           set -euo pipefail
           set -o pipefail
@@ -139,6 +141,8 @@ jobs:
             --dart-define=REGA_API_HOST="$API_HOST" \
             --dart-define=MAPBOX_TOKEN="$MAPBOX_TOKEN" 2>&1 \
             | tee "$RUNNER_TEMP/build.log"
+          # Success marker readable from the public annotations feed.
+          echo "::notice title=ios-built::${APP_LABEL} compiled successfully -> ${APP_NAME}.ipa"
 
       # Logs require a signed-in account, but artifact NAMES are public. Encode
       # the first compiler error in the artifact name so failures are diagnosable.
@@ -166,9 +170,15 @@ jobs:
           }
           CLEAN="$RUNNER_TEMP/build_clean.log"
           sed -e 's/\x1b\[[0-9;]*m//g' "$LOG" 2>/dev/null | tr -d '\r' > "$CLEAN" || true
-          ERRS=$(grep -i -E "error:|fatal error|BUILD FAILED|requires a development team|not found for" "$CLEAN" 2>/dev/null | tail -n 40 || true)
+          ERRS=$(grep -i -E "error:|fatal error|BUILD FAILED|requires a development team|not found for" "$CLEAN" 2>/dev/null | cut -c1-400 | tail -n 40 || true)
           [ -z "$ERRS" ] && ERRS="(no error lines in log)"
           emit "ios-errors" "$ERRS"
+
+          # Dart compile errors and the failing build command, with context.
+          DARTERRS=$(grep -E "[.]dart:[0-9]+:[0-9]+:|Target [a-z_]+ failed|Command PhaseScriptExecution failed|The following build commands failed" "$CLEAN" 2>/dev/null | cut -c1-400 | tail -n 30 || true)
+          [ -n "$DARTERRS" ] && emit "ios-dart" "$DARTERRS"
+          FAILCMD=$(grep -A 6 "The following build commands failed" "$CLEAN" 2>/dev/null | cut -c1-300 | head -n 20 || true)
+          [ -n "$FAILCMD" ] && emit "ios-failedcmd" "$FAILCMD"
           rm -f "$RUNNER_TEMP"/rega_chunk_* 2>/dev/null || true
           tail -n 300 "$CLEAN" 2>/dev/null | split -l 100 - "$RUNNER_TEMP/rega_chunk_" 2>/dev/null || true
           i=1
