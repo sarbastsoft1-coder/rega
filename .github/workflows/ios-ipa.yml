@@ -52,9 +52,14 @@ jobs:
     steps:
       - id: set
         env:
-          REQUESTED: ${{ inputs.app || 'all' }}
+          REQUESTED: ${{ inputs.app }}
         run: |
           set -euo pipefail
+          if [ -z "${REQUESTED:-}" ]; then
+            # Push = quick self-test of the workflow: customer only.
+            # Manual runs without a choice build everything.
+            if [ "$GITHUB_EVENT_NAME" = "push" ]; then REQUESTED=customer; else REQUESTED=all; fi
+          fi
           case "$REQUESTED" in
             all)                       APPS='["customer","vendor","delivery"]' ;;
             customer|vendor|delivery)  APPS="[\"$REQUESTED\"]" ;;
@@ -142,12 +147,12 @@ jobs:
         run: |
           set -uo pipefail
           LOG="$RUNNER_TEMP/build.log"
-          MSG=$(grep -m1 -E "error:|fatal error:|Error:" "$LOG" 2>/dev/null | head -1 || true)
+          MSG=$(grep -m4 -E "Error \(Xcode\)|error:|fatal error:|Encountered error while|Command .* failed" "$LOG" 2>/dev/null | tr '\n' ' ' || true)
           if [ -z "$MSG" ] && [ -f "$LOG" ]; then
-            MSG=$(tail -n 3 "$LOG" | tr '\n' ' ' || true)
+            MSG=$(tail -n 4 "$LOG" | tr '\n' ' ' || true)
           fi
           [ -z "$MSG" ] && MSG="build-failed-before-log"
-          SLUG=$(printf '%s' "$MSG" | tr -cs 'A-Za-z0-9._-' '-' | cut -c1-100)
+          SLUG=$(printf '%s' "$MSG" | tr -cs 'A-Za-z0-9._-' '-' | cut -c1-230)
           echo "DIAG=$SLUG" >> "$GITHUB_ENV"
           printf '%s\n' "$MSG" > diag.txt
           echo "captured: $MSG"
