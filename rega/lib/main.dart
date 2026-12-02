@@ -46,9 +46,14 @@ export 'models/customer_models.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Native only — lock-screen push + 3s in-app banner.
+  // Native only — lock-screen push + 3s in-app banner. Never block startup:
+  // a broken Firebase config must not stop the first screen from rendering.
   if (!kIsWeb) {
-    await PushNotifications.instance.init();
+    try {
+      await PushNotifications.instance.init();
+    } catch (e) {
+      debugPrint('REGA push init skipped: $e');
+    }
   }
   runApp(buildCustomerProviders(child: const RegaApp()));
 }

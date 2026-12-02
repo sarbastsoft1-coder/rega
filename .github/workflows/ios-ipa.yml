@@ -218,6 +218,16 @@ jobs:
           mkdir -p dist/Payload
           cp -R "$APP_PATH" dist/Payload/
 
+          # Firebase reads this from the bundle at launch. It is not in the Xcode
+          # project's resources phase, so Flutter leaves it out of Runner.app.
+          GSP="ios/Runner/GoogleService-Info.plist"
+          if [ -f "$GSP" ]; then
+            cp "$GSP" dist/Payload/Runner.app/GoogleService-Info.plist
+            echo "bundled GoogleService-Info.plist"
+          else
+            echo "no GoogleService-Info.plist: Firebase stays disabled at runtime"
+          fi
+
           # Signing tools (Sideloadly/iLoader) must be able to rewrite every file.
           # Xcode copies some framework binaries read-only (0555), which fails
           # re-signing with "Permission denied (os error 13)". Make everything

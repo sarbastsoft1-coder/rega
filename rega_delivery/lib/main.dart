@@ -44,7 +44,11 @@ Future<void> main() async {
       statusBarIconBrightness: Brightness.dark,
     ),
   );
-  await PushNotifications.instance.init();
+  try {
+    await PushNotifications.instance.init();
+  } catch (e) {
+    debugPrint('REGA push init skipped: $e');
+  }
   DriverNetworkGate.check = () => DriverNetwork.instance.isOnline;
   await DriverNetwork.instance.start();
   await DriverMutationQueue.instance.load();

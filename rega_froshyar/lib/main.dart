@@ -390,7 +390,11 @@ String t(String key) => Trans.get(key);
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Trans.loadSavedLang();
-  await PushNotifications.instance.init();
+  try {
+    await PushNotifications.instance.init();
+  } catch (e) {
+    debugPrint('REGA push init skipped: $e');
+  }
   runApp(buildVendorProviders(child: const RegaVendorApp()));
 }
 
