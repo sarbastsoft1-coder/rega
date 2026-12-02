@@ -190,7 +190,7 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
                       final online = dp['is_online'] == true;
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.two_wheeler_rounded, color: online ? RegaColors.emeraldDark : RC.bg(Colors.grey)),
+                        leading: Icon(Icons.two_wheeler_rounded, color: online ? RegaColors.emeraldDark : RC.fg(Colors.grey)),
                         title: Text(
                           tx('${u['name'] ?? ''} (${dp['driver_code'] ?? ''})'),
                           maxLines: 1,
@@ -886,7 +886,7 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: _selectedOrderId == null ? RC.bg(Colors.grey.shade600) : RegaColors.orange,
+                    color: _selectedOrderId == null ? RC.fg(Colors.grey.shade600) : RegaColors.orange,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -935,7 +935,7 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
                                   children: [
                                     Icon(
                                       Icons.two_wheeler_rounded,
-                                      color: online ? RegaColors.emeraldDark : RC.bg(Colors.grey),
+                                      color: online ? RegaColors.emeraldDark : RC.fg(Colors.grey),
                                       size: 18,
                                     ),
                                     Column(
@@ -955,7 +955,7 @@ class _VendorPartScreenState extends State<VendorPartScreen> with SingleTickerPr
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
-                                            color: online ? RegaColors.emeraldDark : RC.bg(Colors.grey),
+                                            color: online ? RegaColors.emeraldDark : RC.fg(Colors.grey),
                                           ),
                                         ),
                                       ],

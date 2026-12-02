@@ -21,7 +21,7 @@ workflows:
         bundle_identifier: iq.rega.customer
       vars:
         APP_DIR: rega
-        REGA_API_HOST: https://api.example.com
+        REGA_API_HOST: https://api.72.60.38.165.sslip.io
     scripts:
       - name: Flutter pub get
         script: |
@@ -67,7 +67,7 @@ workflows:
         bundle_identifier: iq.rega.vendor
       vars:
         APP_DIR: rega_froshyar
-        REGA_API_HOST: https://api.example.com
+        REGA_API_HOST: https://api.72.60.38.165.sslip.io
     scripts:
       - name: Flutter pub get
         script: |
@@ -112,7 +112,7 @@ workflows:
         bundle_identifier: iq.rega.delivery
       vars:
         APP_DIR: rega_delivery
-        REGA_API_HOST: https://api.example.com
+        REGA_API_HOST: https://api.72.60.38.165.sslip.io
     scripts:
       - name: Flutter pub get
         script: |
@@ -157,7 +157,7 @@ workflows:
         bundle_identifier: iq.rega.admin
       vars:
         APP_DIR: rega_admin
-        REGA_API_HOST: https://api.example.com
+        REGA_API_HOST: https://api.72.60.38.165.sslip.io
     scripts:
       - name: Flutter pub get
         script: |

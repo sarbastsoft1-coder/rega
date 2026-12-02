@@ -174,6 +174,7 @@ class AccountingController extends Controller
 
     public function shopShow(Request $request, Store $store): JsonResponse
     {
+        $period = (string) $request->string('period', 'month');
         [$from, $to] = $this->resolveDateRange($request);
 
         $ordersQ = $store->orders()
@@ -191,7 +192,7 @@ class AccountingController extends Controller
         $orderHistory = (clone $ordersQ)
             ->with(['items:id,order_id,product_name,quantity,unit_price,unit_cost,line_total,line_cost,line_gross_profit,commission_rate,admin_share,seller_share'])
             ->latest()
-            ->limit(100)
+            ->limit(1000)
             ->get([
                 'id', 'order_number', 'status', 'created_at', 'subtotal', 'total_product_cost',
                 'total_gross_profit', 'profit_commission_rate', 'admin_profit_amount',
@@ -233,7 +234,7 @@ class AccountingController extends Controller
             ->selectRaw('COALESCE(SUM(seller_profit_amount),0) as seller_share')
             ->groupBy('day')
             ->orderByDesc('day')
-            ->limit(62)
+            ->limit(400)
             ->get();
 
         $todayFrom = now()->startOfDay();
@@ -259,6 +260,11 @@ class AccountingController extends Controller
                     'name_ar' => $store->name_ar,
                     'name_en' => $store->name_en,
                     'commission_rate' => $commissionPct,
+                ],
+                'range' => [
+                    'period' => $period,
+                    'from' => $from?->toDateString(),
+                    'to' => $to?->toDateString(),
                 ],
                 'summary' => [
                     'total_orders' => (clone $ordersQ)->count(),

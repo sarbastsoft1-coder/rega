@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,6 +28,7 @@ class ApiException implements Exception {
 class ApiClient {
   static String get _defaultBaseUrl => RegaApiHost.apiV1;
   static const String _prefTokenKey = 'rega_admin_token';
+  static const FlutterSecureStorage _secure = FlutterSecureStorage();
   static const String _prefBaseUrlKey = 'rega_admin_base_url';
   static const String _prefLangKey = 'rega_admin_lang';
   static const String _prefDarkKey = 'rega_admin_dark_mode';
@@ -76,19 +78,22 @@ class ApiClient {
           host != origin.host) {
         return trimmed;
       }
-      return origin
+      return _guardPrivateMedia(origin
           .replace(
             path: path.startsWith('/') ? path : '/$path',
             query: parsed.hasQuery ? parsed.query : null,
           )
-          .toString();
+          .toString());
     }
 
     if (path.startsWith('/')) {
-      return '$serverOrigin$path';
+      return _guardPrivateMedia('$serverOrigin$path');
     }
-    return '$serverOrigin/$path';
+    return _guardPrivateMedia('$serverOrigin/$path');
   }
+
+  /// Private files already carry a short-lived signature from the API.
+  String _guardPrivateMedia(String url) => url;
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -96,7 +101,15 @@ class ApiClient {
     // Stale saved URLs (e.g. :8001 from the old settings dialog) caused false "offline".
     _baseUrl = _defaultBaseUrl;
     await prefs.remove(_prefBaseUrlKey);
-    _token = prefs.getString(_prefTokenKey);
+    _token = await _secure.read(key: _prefTokenKey);
+    if (_token == null || _token!.isEmpty) {
+      final legacy = prefs.getString(_prefTokenKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        _token = legacy;
+        await _secure.write(key: _prefTokenKey, value: legacy);
+        await prefs.remove(_prefTokenKey);
+      }
+    }
   }
 
   Future<void> setBaseUrl(String url) async {
@@ -122,10 +135,11 @@ class ApiClient {
       _unauthorizedNotified = false;
     }
     final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_prefTokenKey);
     if (token == null || token.isEmpty) {
-      await prefs.remove(_prefTokenKey);
+      await _secure.delete(key: _prefTokenKey);
     } else {
-      await prefs.setString(_prefTokenKey, token);
+      await _secure.write(key: _prefTokenKey, value: token);
     }
   }
 
@@ -259,8 +273,42 @@ class ApiClient {
       'device_name': 'rega-admin-console',
     });
     final data = res['data'] as Map<String, dynamic>? ?? {};
+    final step = data['two_factor']?.toString();
+    if (step == 'setup') {
+      final pending = data['pending_token']?.toString();
+      if (pending != null && pending.isNotEmpty) {
+        await setToken(pending);
+      }
+      return data;
+    }
+    if (step == 'code') {
+      return data;
+    }
     final tk = data['token']?.toString();
     if (tk != null) {
+      await setToken(tk);
+    }
+    return data;
+  }
+
+  Future<Map<String, dynamic>> confirmAdmin2fa(String code) async {
+    final res = await _send('POST', '/auth/2fa/confirm', body: {'code': code});
+    final data = res['data'] as Map<String, dynamic>? ?? {};
+    final tk = data['token']?.toString();
+    if (tk != null && tk.isNotEmpty) {
+      await setToken(tk);
+    }
+    return data;
+  }
+
+  Future<Map<String, dynamic>> verifyAdmin2fa(String challengeId, String code) async {
+    final res = await _send('POST', '/auth/2fa/verify', body: {
+      'challenge_id': challengeId,
+      'code': code,
+    });
+    final data = res['data'] as Map<String, dynamic>? ?? {};
+    final tk = data['token']?.toString();
+    if (tk != null && tk.isNotEmpty) {
       await setToken(tk);
     }
     return data;

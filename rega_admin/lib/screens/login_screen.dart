@@ -28,10 +28,14 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _idCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final _codeCtrl = TextEditingController();
   bool _obscure = true;
   bool _loading = false;
   bool? _serverHealthy;
   String? _error;
+  String? _twoFactor;
+  String? _challengeId;
+  String? _otpSecret;
 
   @override
   void initState() {
@@ -43,6 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     _idCtrl.dispose();
     _passCtrl.dispose();
+    _codeCtrl.dispose();
     super.dispose();
   }
 
@@ -66,6 +71,45 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     try {
       final data = await widget.api.login(_idCtrl.text.trim(), _passCtrl.text);
+      final step = data['two_factor']?.toString();
+      if (step == 'setup' || step == 'code') {
+        if (mounted) {
+          setState(() {
+            _twoFactor = step;
+            _challengeId = data['challenge_id']?.toString();
+            _otpSecret = data['otp_secret']?.toString();
+          });
+        }
+        return;
+      }
+      final user = data['user'] as Map<String, dynamic>? ?? {};
+      widget.onLoggedIn(user);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e.toString());
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _submitCode() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final Map<String, dynamic> data;
+      if (_twoFactor == 'setup') {
+        data = await widget.api.confirmAdmin2fa(_codeCtrl.text.trim());
+      } else {
+        data = await widget.api.verifyAdmin2fa(
+          _challengeId ?? '',
+          _codeCtrl.text.trim(),
+        );
+      }
       final user = data['user'] as Map<String, dynamic>? ?? {};
       widget.onLoggedIn(user);
     } catch (e) {
@@ -302,6 +346,51 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 16),
                         ],
+                        if (_twoFactor != null) ...[
+                          Text(
+                            _twoFactor == 'setup'
+                                ? 'Add this key to an authenticator app, then enter the 6-digit code.'
+                                : 'Enter the 6-digit code from your authenticator app.',
+                            style: TextStyle(
+                              color: RC.fg(const Color(0xFF0F172A)),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                          if (_otpSecret != null && _otpSecret!.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            SelectableText(
+                              _otpSecret!,
+                              style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.6),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _codeCtrl,
+                            keyboardType: TextInputType.number,
+                            onSubmitted: (_) => _submitCode(),
+                            style: TextStyle(color: RC.fg(const Color(0xFF0F172A)), fontWeight: FontWeight.w700),
+                            decoration: const InputDecoration(
+                              labelText: '6-digit code',
+                              prefixIcon: Icon(Icons.pin_outlined),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          SizedBox(
+                            height: 52,
+                            child: ElevatedButton.icon(
+                              onPressed: _loading ? null : _submitCode,
+                              icon: _loading
+                                  ? SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2.4, color: RC.bg(const Color(0xFF0F172A))),
+                                    )
+                                  : const Icon(Icons.verified_user_outlined),
+                              label: const Text('Confirm code'),
+                            ),
+                          ),
+                        ] else ...[
                         TextField(
                           controller: _idCtrl,
                           style: TextStyle(color: RC.fg(Color(0xFF0F172A)), fontWeight: FontWeight.w700),
@@ -340,6 +429,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             label: Text(AppStrings.tr('sign_in', widget.lang)),
                           ),
                         ),
+                        ],
                       ],
                     ),
                   ),

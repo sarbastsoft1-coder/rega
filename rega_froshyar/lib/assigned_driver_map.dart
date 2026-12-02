@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'map/rega_standard_map.dart';
 import 'rega_mobile.dart';
+import 'vendor_api_service.dart';
 import 'rega_i18n.dart';
 import 'rega_colors.dart';
 
@@ -106,7 +107,7 @@ class _AssignedDriverMapState extends State<AssignedDriverMap> {
       final res = await http
           .get(
             Uri.parse('${RegaApiHost.apiV1}/live-telemetry/$ref'),
-            headers: const {'Accept': 'application/json'},
+            headers: VendorApiService.instance.authHeaders(),
           )
           .timeout(const Duration(seconds: 4));
       if (!mounted || res.statusCode != 200) return;

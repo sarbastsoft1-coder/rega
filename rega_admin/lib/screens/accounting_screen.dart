@@ -8,6 +8,7 @@ import '../core/api/api_client.dart';
 import '../core/localization/app_strings.dart';
 import '../core/services/backup_download_io.dart'
     if (dart.library.html) '../core/services/backup_download_web.dart';
+import '../core/services/shop_statement_print.dart';
 import '../core/theme/admin_breakpoints.dart';
 import '../core/theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
@@ -498,6 +499,216 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
     );
   }
 
+  String _periodLabel([String? period]) {
+    return switch (period ?? _period) {
+      'today' || 'day' || 'daily' => _t('acc_period_today'),
+      'week' || 'weekly' => _t('acc_period_week'),
+      'month' || 'monthly' => _t('acc_period_month'),
+      'year' || 'yearly' => _t('acc_period_year'),
+      final other => other,
+    };
+  }
+
+  /// Same bounds the accounting API uses when `from` / `to` are not stored yet.
+  ({String from, String to}) _periodBounds([String? period]) {
+    final now = DateTime.now();
+    late DateTime start;
+    late DateTime end;
+    switch (period ?? _period) {
+      case 'today':
+      case 'day':
+      case 'daily':
+        start = DateTime(now.year, now.month, now.day);
+        end = start;
+      case 'week':
+      case 'weekly':
+        start = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+        end = start.add(const Duration(days: 6));
+      case 'year':
+      case 'yearly':
+        start = DateTime(now.year, 1, 1);
+        end = DateTime(now.year, 12, 31);
+      default:
+        start = DateTime(now.year, now.month, 1);
+        end = DateTime(now.year, now.month + 1, 0);
+    }
+    String fmt(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    return (from: fmt(start), to: fmt(end));
+  }
+
+  String _loc(String value) => AppStrings.digits(value, _lang);
+
+  String _money(num? value) => _loc(formatIqd(value, lang: _lang));
+
+  String _printWhen(Object? raw, {bool withTime = false}) {
+    final parsed = AppStrings.parseDate(raw);
+    if (parsed == null) {
+      final s = raw?.toString().trim() ?? '';
+      if (s.isEmpty || s == 'null') return '—';
+      return _loc(s);
+    }
+    final rawText = raw?.toString() ?? '';
+    final hasTime = rawText.contains(':') || rawText.contains('T');
+    return AppStrings.formatDate(parsed, _lang, withTime: withTime && hasTime);
+  }
+
+  ShopStatementPrintData _shopStatementData(Map<String, dynamic> detail) {
+    final shop = Map<String, dynamic>.from(detail['shop'] as Map? ?? {});
+    final summary = Map<String, dynamic>.from(detail['summary'] as Map? ?? {});
+    final orders = (detail['orders'] as List?) ?? [];
+    final products = (detail['product_breakdown'] as List?) ?? [];
+    final daily = (detail['daily_breakdown'] as List?) ?? [];
+    final pct = summary['admin_commission_percentage'] ?? 20;
+    final todayOwed = (summary['today_admin_owed'] as num?)?.toInt() ?? 0;
+    final todayGross = (summary['today_gross_profit'] as num?)?.toInt() ?? 0;
+    final todaySales = (summary['today_sales'] as num?)?.toInt() ?? 0;
+    final lang = _lang == 'ckb' ? 'ku' : _lang;
+    final range = Map<String, dynamic>.from(detail['range'] as Map? ?? {});
+    final periodKey = range['period']?.toString().trim().isNotEmpty == true
+        ? range['period'].toString()
+        : _period;
+    final periodName = _periodLabel(periodKey);
+    final bounds = _periodBounds(periodKey);
+    final from = (range['from']?.toString().trim().isNotEmpty ?? false) ? range['from'].toString() : bounds.from;
+    final to = (range['to']?.toString().trim().isNotEmpty ?? false) ? range['to'].toString() : bounds.to;
+    final periodOwed = (summary['admin_owed'] as num?) ?? (summary['admin_earnings'] as num?) ?? todayOwed;
+    final periodSales = (summary['total_sales'] as num?) ?? todaySales;
+    final periodProfit = (summary['gross_profit'] as num?) ?? todayGross;
+    final now = DateTime.now();
+    String section(String title) => _tp('acc_print_section', {'title': title, 'period': periodName});
+
+    return ShopStatementPrintData(
+      rtl: lang != 'en',
+      langCode: lang,
+      brandName: _t('acc_print_brand'),
+      shopName: _loc(_localizedStoreName(shop)),
+      periodLine: _loc(
+        '${_tp('acc_print_period', {'period': periodName})} · ${_tp('acc_report_range', {'from': _printWhen(from), 'to': _printWhen(to)})}',
+      ),
+      printedLine: _tp('acc_printed_on', {'date': AppStrings.formatDate(now, _lang, withTime: true)}),
+      todayTitle: _tp('acc_print_owed_title', {'period': periodName}),
+      todayAmount: _money(periodOwed),
+      todayMeta: _loc(_tp('acc_print_period_meta', {
+        'sales': formatIqd(periodSales, lang: _lang),
+        'profit': formatIqd(periodProfit, lang: _lang),
+        'pct': '$pct',
+      })),
+      example: _loc(_t('acc_example_formula')),
+      chips: [
+        ShopStatementPair(_t('acc_chip_sales_period'), _money(summary['total_sales'] as num?)),
+        ShopStatementPair(_t('acc_chip_cost'), _money(summary['total_product_costs'] as num?)),
+        ShopStatementPair(_t('acc_chip_profit'), _money(summary['gross_profit'] as num?)),
+        ShopStatementPair(
+          _loc(_tp('acc_chip_admin_owed_pct', {'pct': '$pct'})),
+          _money(summary['admin_earnings'] as num?),
+        ),
+        ShopStatementPair(_t('acc_chip_seller_share'), _money(summary['seller_earnings'] as num?)),
+        ShopStatementPair(_t('acc_chip_refunds'), _money(summary['refunds'] as num?)),
+      ],
+      tables: [
+        ShopStatementTable(
+          title: section(_t('acc_daily_owed_title')),
+          emptyText: _t('acc_no_completed_sales'),
+          headers: [
+            _t('acc_col_day'),
+            _t('acc_chip_sales'),
+            _t('acc_chip_profit'),
+            _t('acc_col_orders'),
+            _t('acc_for_admin'),
+          ],
+          ltrColumns: const {0, 1, 2, 3, 4},
+          rows: [
+            for (final raw in daily)
+              () {
+                final m = Map<String, dynamic>.from(raw as Map);
+                return [
+                  _printWhen(m['day']),
+                  _money(m['sales'] as num?),
+                  _money(m['gross_profit'] as num?),
+                  _loc('${m['orders_count'] ?? 0}'),
+                  _money(m['admin_owed'] as num?),
+                ];
+              }(),
+          ],
+        ),
+        ShopStatementTable(
+          title: section(_t('acc_products')),
+          emptyText: _t('acc_print_empty'),
+          headers: [
+            _t('acc_col_product'),
+            _t('acc_col_admin_share'),
+            _t('acc_chip_profit'),
+          ],
+          ltrColumns: const {1, 2},
+          rows: [
+            for (final raw in products)
+              () {
+                final m = Map<String, dynamic>.from(raw as Map);
+                return [
+                  _loc(tx(m['product_name']?.toString() ?? '')),
+                  _money(m['admin_share'] as num?),
+                  _money(m['gross_profit'] as num?),
+                ];
+              }(),
+          ],
+        ),
+        ShopStatementTable(
+          title: section(_t('acc_order_history')),
+          emptyText: _t('acc_print_empty'),
+          headers: [
+            _t('acc_col_order'),
+            _t('acc_col_status'),
+            _t('acc_col_date'),
+            _t('acc_col_amount'),
+          ],
+          ltrColumns: const {0, 2, 3},
+          rows: [
+            for (final raw in orders)
+              () {
+                final m = Map<String, dynamic>.from(raw as Map);
+                return [
+                  _loc(m['order_number']?.toString() ?? _tp('acc_order_number_fallback', {'id': '${m['id']}'})),
+                  AppStrings.statusLabel('${m['status'] ?? ''}', _lang),
+                  _printWhen(m['created_at'], withTime: true),
+                  _money(m['admin_profit_amount'] as num?),
+                ];
+              }(),
+          ],
+        ),
+      ],
+    );
+  }
+
+  bool _printingShop = false;
+
+  Future<Map<String, dynamic>> _detailForPrint(Map<String, dynamic> detail) async {
+    final shop = Map<String, dynamic>.from(detail['shop'] as Map? ?? {});
+    final rawId = shop['id'];
+    final id = rawId is int ? rawId : int.tryParse('$rawId');
+    if (id == null) return detail;
+    return widget.api.getAccountingShop(id, period: _period);
+  }
+
+  Future<void> _printShopDetail(Map<String, dynamic> detail) async {
+    if (_printingShop) return;
+    _printingShop = true;
+    try {
+      Map<String, dynamic> source = detail;
+      try {
+        source = await _detailForPrint(detail);
+      } catch (_) {}
+      await printShopStatement(_shopStatementData(source));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('acc_print_fail'))),
+      );
+    } finally {
+      _printingShop = false;
+    }
+  }
+
   void _showShopDetail(Map<String, dynamic> detail) {
     final shop = Map<String, dynamic>.from(detail['shop'] as Map? ?? {});
     final summary = Map<String, dynamic>.from(detail['summary'] as Map? ?? {});
@@ -514,14 +725,55 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
       isScrollControlled: true,
       showDragHandle: true,
       constraints: const BoxConstraints(maxWidth: 720),
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.9,
-        builder: (_, scroll) => ListView(
-          controller: scroll,
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.paddingOf(ctx).bottom),
-          children: [
-            Text(_localizedStoreName(shop), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+      builder: (ctx) {
+        var printing = false;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) => DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.9,
+            builder: (_, scroll) => ListView(
+              controller: scroll,
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.paddingOf(ctx).bottom),
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _localizedStoreName(shop),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: printing
+                          ? null
+                          : () async {
+                              setSheetState(() => printing = true);
+                              await _printShopDetail(detail);
+                              if (ctx.mounted) setSheetState(() => printing = false);
+                            },
+                      icon: printing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.print_rounded, size: 18),
+                      label: Text(_t('acc_print'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: RegaColors.orange,
+                        foregroundColor: Colors.white,
+                        disabledBackgroundColor: RegaColors.orange.withValues(alpha: 0.7),
+                        disabledForegroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  ],
+                ),
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
@@ -644,6 +896,8 @@ class _AccountingScreenState extends State<AccountingScreen> with SingleTickerPr
           ],
         ),
       ),
+        );
+      },
     );
   }
 

@@ -83,7 +83,8 @@ class CustomerPasswordResetService
             'expires_in' => self::OTP_TTL_SECONDS,
         ];
 
-        if (! app()->environment('production') && app()->hasDebugModeEnabled()) {
+        // OTP is never returned on a live server, even if APP_DEBUG was left on.
+        if (app()->environment('local', 'testing')) {
             $response['debug_otp'] = $otp;
         }
 
@@ -110,11 +111,11 @@ class CustomerPasswordResetService
             ];
         }
 
-        if (strlen($newPassword) < 6) {
+        if (strlen($newPassword) < 8) {
             return [
                 'ok' => false,
                 'status' => 422,
-                'message' => 'وشەی نهێنی دەبێت لانیکەم ٦ پیت بێت.',
+                'message' => 'وشەی نهێنی دەبێت لانیکەم ٨ پیت بێت.',
             ];
         }
 

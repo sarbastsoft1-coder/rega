@@ -146,19 +146,17 @@ class LiveTelemetryController extends Controller
             ], 404);
         }
 
-        // Ownership: delivery PIN match OR customer phone match OR authenticated owner/admin.
+        // Ownership: delivery PIN match OR authenticated owner/admin. Phone alone is not enough.
         $authUser = $request->user('sanctum');
         $pinOk = ! empty($validated['delivery_pin'])
             && hash_equals((string) $order->delivery_pin, (string) $validated['delivery_pin']);
-        $phone = SecurePassword::normalizePhone($validated['customer_phone'] ?? '');
-        $phoneOk = $phone !== ''
-            && SecurePassword::normalizePhone($order->customer_phone) === $phone;
         $authOk = $authUser && (
             $authUser->isAdmin()
             || (int) $authUser->id === (int) $order->customer_id
+            || ($authUser->isDriver() && (int) $authUser->id === (int) $order->driver_id)
         );
 
-        if (! $pinOk && ! $phoneOk && ! $authOk) {
+        if (! $pinOk && ! $authOk) {
             return response()->json([
                 'success' => false,
                 'message' => 'ڕێگەپێدان نییە — PIN یان ژمارەی کڕیار پێویستە.',
@@ -243,7 +241,7 @@ class LiveTelemetryController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $this->formatPayload($session),
+            'data' => $this->formatPayload($session, publicSafe: false),
         ]);
     }
 
@@ -269,10 +267,49 @@ class LiveTelemetryController extends Controller
             $this->advanceAutonomousTick($session);
         }
 
+        $viewer = $request->user('sanctum');
+        if (! $this->viewerMaySeePrivateTelemetry($viewer, $session)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ڕێگەپێدان نییە بۆ بینینی ئەم داواکارییە.',
+            ], 403);
+        }
+
+        $data = $this->formatPayload($session->fresh(), publicSafe: false);
+        if ($viewer && $viewer->isCustomer()) {
+            unset($data['handover_pin']);
+        }
+
         return response()->json([
             'success' => true,
-            'data' => $this->formatPayload($session->fresh()),
+            'data' => $data,
         ]);
+    }
+
+    private function viewerMaySeePrivateTelemetry(?\App\Models\User $viewer, LiveTelemetrySession $session): bool
+    {
+        if (! $viewer) {
+            return false;
+        }
+        if ($viewer->isAdmin()) {
+            return true;
+        }
+        if (! $session->order_id) {
+            return false;
+        }
+
+        $order = Order::query()->whereKey($session->order_id)->first(['id', 'customer_id', 'store_id', 'driver_id']);
+        if (! $order) {
+            return false;
+        }
+        if ($viewer->isDriver()) {
+            return (int) $order->driver_id === (int) $viewer->id;
+        }
+        if ($viewer->isVendor()) {
+            return $viewer->stores()->whereKey($order->store_id)->exists();
+        }
+
+        return (int) $order->customer_id === (int) $viewer->id;
     }
 
     /** Keep seller/customer maps alive even if only PATCH /driver/location is updating. */
@@ -495,7 +532,7 @@ class LiveTelemetryController extends Controller
             ->latest('updated_at')
             ->limit(25)
             ->get()
-            ->map(fn (LiveTelemetrySession $s) => $this->formatPayload($s));
+            ->map(fn (LiveTelemetrySession $s) => $this->formatPayload($s, publicSafe: false));
 
         $activeOrders = Order::with(['store:id,name_ku,lat,lng', 'driver:id,name,phone'])
             ->whereNotIn('status', ['delivered', 'cancelled', 'rejected'])
@@ -608,10 +645,16 @@ class LiveTelemetryController extends Controller
                 'lat' => $s->store_lat,
                 'lng' => $s->store_lng,
             ],
-            'customer' => [
+            'customer' => $publicSafe ? [
+                'name' => null,
+                'address' => null,
+                'phone' => null,
+                'lat' => null,
+                'lng' => null,
+            ] : [
                 'name' => $s->customer_name,
                 'address' => $s->customer_address,
-                'phone' => $publicSafe ? $this->maskPhone($s->customer_phone) : $s->customer_phone,
+                'phone' => $s->customer_phone,
                 'lat' => $s->customer_lat,
                 'lng' => $s->customer_lng,
             ],

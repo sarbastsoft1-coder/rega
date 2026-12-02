@@ -1507,7 +1507,7 @@ class _CatalogZonesScreenState extends State<CatalogZonesScreen>
                                             style: TextStyle(
                                               fontWeight: FontWeight.w900,
                                               fontSize: 14,
-                                              color: RC.fg(Colors.black),
+                                              color: Colors.black,
                                             ),
                                           ),
                                         ),

@@ -9,7 +9,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:000000000000:android:driver00000000000000",
         "android_client_info": {
-          "package_name": "com.example.rega_delivery"
+          "package_name": "iq.rega.delivery"
         }
       },
       "oauth_client": [],

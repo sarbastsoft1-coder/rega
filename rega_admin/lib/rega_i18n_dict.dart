@@ -2902,4 +2902,13 @@ const Map<String, List<String>> kRegaI18n = {
   'فرۆشیاری نوێ لە چاوەڕوانیدایە': ['فرۆشیاری نوێ لە چاوەڕوانیدایە', 'متاجر جديدة بانتظار الموافقة', 'New Vendors Pending'],
   'ماتۆڕسوار لە چاوەڕوانیدایە': ['ماتۆڕسوار لە چاوەڕوانیدایە', 'سائقون بانتظار المراجعة', 'Couriers Pending Verification'],
   'تیکێتی پشتگیری کراوە': ['تیکێتی پشتگیری کراوە', 'تذاكر دعم مفتوحة', 'Open Support Tickets'],
+  'چاپ': ['چاپ', 'طباعة', 'Print'],
+  'ماوە: {period}': ['ماوە: {period}', 'الفترة: {period}', 'Period: {period}'],
+  'قەرزی ئەدمین — {period}': ['قەرزی ئەدمین — {period}', 'مستحق المشرف — {period}', 'Owed to admin — {period}'],
+  'فرۆشی ماوە: {sales} · قازانج: {profit} · ڕێژە: {pct}%': ['فرۆشی ماوە: {sales} · قازانج: {profit} · ڕێژە: {pct}%', 'مبيعات الفترة: {sales} · الربح: {profit} · النسبة: {pct}%', 'Period sales: {sales} · Profit: {profit} · Rate: {pct}%'],
+  '{title} — {period}': ['{title} — {period}', '{title} — {period}', '{title} — {period}'],
+  'چاپکراو: {date}': ['چاپکراو: {date}', 'تاريخ الطباعة: {date}', 'Printed: {date}'],
+  'چاپکردن سەرکەوتوو نەبوو': ['چاپکردن سەرکەوتوو نەبوو', 'تعذرت الطباعة', 'Could not print'],
+  'هیچ تۆمارێک نییە': ['هیچ تۆمارێک نییە', 'لا توجد سجلات', 'No records'],
+  'بەشی ئەدمین': ['بەشی ئەدمین', 'حصة المشرف', 'Admin share'],
 };

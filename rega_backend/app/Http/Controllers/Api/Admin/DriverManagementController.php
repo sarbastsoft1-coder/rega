@@ -29,6 +29,10 @@ class DriverManagementController extends Controller
 
     private function publicUrlForPath(string $path): string
     {
+        if (str_starts_with($path, 'driver-documents/') || str_starts_with($path, 'backups/')) {
+            return \App\Support\MediaTicket::url($path);
+        }
+
         return \App\Support\PublicMedia::url($path);
     }
 

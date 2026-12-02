@@ -24,7 +24,17 @@ class AppServiceProvider extends ServiceProvider
     {
         // Named limiters keep separate counters (anonymous throttle:N,M shares one IP key).
         RateLimiter::for('auth-login', function (Request $request) {
-            return Limit::perMinute(5)->by($request->ip());
+            $identifier = strtolower(trim((string) (
+                $request->input('identifier')
+                ?: $request->input('phone')
+                ?: $request->input('email')
+                ?: 'unknown'
+            )));
+
+            return [
+                Limit::perMinute(5)->by($request->ip().'|'.$identifier),
+                Limit::perMinute(20)->by($request->ip()),
+            ];
         });
 
         RateLimiter::for('auth-register', function (Request $request) {

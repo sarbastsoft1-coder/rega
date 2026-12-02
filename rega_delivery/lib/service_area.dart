@@ -300,7 +300,7 @@ class ServiceAreaBlockedScreen extends StatelessWidget {
                   onPressed: onRetry,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: RC.bg(const Color(0xFFFAC800)),
-                    foregroundColor: RC.fg(Colors.black),
+                    foregroundColor: Colors.black,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),

@@ -1261,10 +1261,6 @@ class AppStrings {
     'today_prefix': {'ku': 'ئەمڕۆ:', 'ar': 'اليوم:', 'en': 'Today:'},
     'type_label': {'ku': 'جۆر:', 'ar': 'النوع:', 'en': 'Type:'},
     'address_label': {'ku': 'ناونیشان:', 'ar': 'العنوان:', 'en': 'Address:'},
-    'loc_kalar_bazaar': {'ku': 'ناو بازاڕی کەلار', 'ar': 'داخل سوق كلار', 'en': 'Kalar bazaar center'},
-    'loc_shahidan': {'ku': 'گەڕەکی شەهیدان', 'ar': 'حي الشهداء', 'en': 'Shahidan neighborhood'},
-    'loc_mamostayan': {'ku': 'گەڕەکی مامۆستایان', 'ar': 'حي المعلمين', 'en': 'Teachers neighborhood'},
-    'loc_serbexoyi': {'ku': 'گەڕەکی سەربەخۆیی', 'ar': 'حي الاستقلال', 'en': 'Independence neighborhood'},
     'cat_restaurant': {'ku': 'خواردنگە', 'ar': 'مطعم', 'en': 'Restaurant'},
     'cat_supermarket': {'ku': 'سوپەرمارکێت', 'ar': 'سوبرماركت', 'en': 'Supermarket'},
     'cat_fast_food': {'ku': 'فست فوود', 'ar': 'وجبات سريعة', 'en': 'Fast food'},
@@ -1419,6 +1415,35 @@ class AppStrings {
       'en': 'Admin share: {amount}',
     },
     'acc_order_history': {'ku': 'مێژووی داواکاری', 'ar': 'سجل الطلبات', 'en': 'Order history'},
+    'acc_print': {'ku': 'چاپ', 'ar': 'طباعة', 'en': 'Print'},
+    'acc_print_brand': {'ku': 'ڕێگا', 'ar': 'ريجا', 'en': 'REGA'},
+    'acc_print_period': {'ku': 'ماوە: {period}', 'ar': 'الفترة: {period}', 'en': 'Period: {period}'},
+    'acc_print_owed_title': {
+      'ku': 'قەرزی ئەدمین — {period}',
+      'ar': 'مستحق المشرف — {period}',
+      'en': 'Owed to admin — {period}',
+    },
+    'acc_print_period_meta': {
+      'ku': 'فرۆشی ماوە: {sales} · قازانج: {profit} · ڕێژە: {pct}%',
+      'ar': 'مبيعات الفترة: {sales} · الربح: {profit} · النسبة: {pct}%',
+      'en': 'Period sales: {sales} · Profit: {profit} · Rate: {pct}%',
+    },
+    'acc_print_section': {
+      'ku': '{title} — {period}',
+      'ar': '{title} — {period}',
+      'en': '{title} — {period}',
+    },
+    'acc_printed_on': {'ku': 'چاپکراو: {date}', 'ar': 'تاريخ الطباعة: {date}', 'en': 'Printed: {date}'},
+    'acc_print_fail': {'ku': 'چاپکردن سەرکەوتوو نەبوو', 'ar': 'تعذرت الطباعة', 'en': 'Could not print'},
+    'acc_print_empty': {'ku': 'هیچ تۆمارێک نییە', 'ar': 'لا توجد سجلات', 'en': 'No records'},
+    'acc_col_day': {'ku': 'ڕۆژ', 'ar': 'اليوم', 'en': 'Day'},
+    'acc_col_orders': {'ku': 'داواکاری', 'ar': 'الطلبات', 'en': 'Orders'},
+    'acc_col_product': {'ku': 'بەرهەم', 'ar': 'المنتج', 'en': 'Product'},
+    'acc_col_order': {'ku': 'داواکاری', 'ar': 'الطلب', 'en': 'Order'},
+    'acc_col_status': {'ku': 'دۆخ', 'ar': 'الحالة', 'en': 'Status'},
+    'acc_col_date': {'ku': 'بەروار', 'ar': 'التاريخ', 'en': 'Date'},
+    'acc_col_admin_share': {'ku': 'بەشی ئەدمین', 'ar': 'حصة المشرف', 'en': 'Admin share'},
+    'acc_col_amount': {'ku': 'بڕ', 'ar': 'المبلغ', 'en': 'Amount'},
     'acc_order_search_hint': {
       'ku': 'ژمارەی داواکاری',
       'ar': 'رقم الطلب',
@@ -1676,6 +1701,40 @@ class AppStrings {
   static String monthLabel(int month, String lang) {
     if (month < 1 || month > 12) return '$month';
     return tr('month_$month', lang);
+  }
+
+  /// Calendar date in the active language, with Eastern digits for Kurdish and Arabic.
+  static String formatDate(DateTime date, String lang, {bool withTime = false}) {
+    final code = _norm(lang);
+    final local = date.toLocal();
+    final month = monthLabel(local.month, code);
+    final clock = '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    final String body;
+    if (code == 'en') {
+      body = withTime ? '${local.day} $month ${local.year}, $clock' : '${local.day} $month ${local.year}';
+    } else if (code == 'ar') {
+      body = withTime ? '${local.day} $month ${local.year}، $clock' : '${local.day} $month ${local.year}';
+    } else {
+      body = withTime ? '${local.day}ی $month ${local.year}، $clock' : '${local.day}ی $month ${local.year}';
+    }
+    return digits(body, code);
+  }
+
+  static DateTime? parseDate(Object? raw) {
+    var s = raw?.toString().trim() ?? '';
+    if (s.isEmpty || s == 'null' || s == '—') return null;
+    s = s.replaceFirst('T', ' ').replaceAll('Z', '');
+    final dot = s.indexOf('.');
+    if (dot > 10) s = s.substring(0, dot);
+    final parsed = DateTime.tryParse(s.contains(' ') ? s.replaceFirst(' ', 'T') : s);
+    if (parsed != null) return parsed;
+    final parts = s.split(' ').first.split('-');
+    if (parts.length != 3) return null;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return null;
+    return DateTime(y, m, d);
   }
 
   /// Localize known Iraqi/Kurdistan city names for UI; unknown values pass through (DB data).

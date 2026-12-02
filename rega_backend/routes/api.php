@@ -98,27 +98,26 @@ Route::prefix('v1')->group(function () {
             ->middleware('throttle:auth-login');
         Route::post('/register', [AuthController::class, 'register'])
             ->middleware('throttle:auth-register');
-        // Customer WhatsApp OTP login (Meta Cloud API)
-        Route::post('/request-otp', [AuthController::class, 'requestWhatsAppOtp'])
-            ->middleware('throttle:auth-otp');
-        Route::post('/verify-otp', [AuthController::class, 'verifyWhatsAppOtp'])
-            ->middleware('throttle:auth-login');
 
         Route::post('/password-reset/request-otp', [AuthController::class, 'requestPasswordResetOtp'])
             ->middleware('throttle:auth-otp');
         Route::post('/password-reset/confirm', [AuthController::class, 'resetPasswordWithOtp'])
             ->middleware('throttle:auth-login');
+        Route::post('/2fa/verify', [AuthController::class, 'verifyAdminSecondFactor'])
+            ->middleware('throttle:auth-otp');
 
         Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
             Route::put('/profile', [AuthController::class, 'updateProfile']);
             Route::post('/change-password', [AuthController::class, 'changePassword']);
             Route::post('/logout', [AuthController::class, 'logout']);
+            Route::post('/2fa/confirm', [AuthController::class, 'confirmAdminSecondFactor'])
+                ->middleware('throttle:auth-otp');
         });
     });
 
     // --- Authenticated Customer App (`rega`) ---
-    Route::middleware(['auth:sanctum', 'active'])->prefix('customer')->group(function () {
+    Route::middleware(['auth:sanctum', 'active', 'role:customer'])->prefix('customer')->group(function () {
         Route::post('/coupons/validate', [PublicAndCustomerController::class, 'validateCoupon']);
         Route::post('/orders', [PublicAndCustomerController::class, 'placeOrder']);
         Route::get('/orders', [PublicAndCustomerController::class, 'customerOrders']);
@@ -194,7 +193,6 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', 'role:super_admin,admin,dispatcher'])->prefix('admin')->group(function () {
         // Dashboard & Analytics + 3 Core Ecosystem Parts (Vendor / Customer / Delivery)
         Route::get('/dashboard', [DashboardController::class, 'overview']);
-        Route::get('/ecosystem-hubs', [EcosystemHubController::class, 'overview']);
         Route::get('/live-radar', [LiveTelemetryController::class, 'adminRadar']);
         Route::get('/live-telemetry/latest-active', [LiveTelemetryController::class, 'latestActive']);
 
@@ -216,6 +214,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/orders/{order}/verify-handover', [EcosystemHubController::class, 'verifyHandoverPin']);
         Route::post('/orders/{order}/verify-delivery', [EcosystemHubController::class, 'verifyDeliveryPin']);
 
+        // Dispatcher can run live orders and drivers. Store, money, customers,
+        // settings, backups, and staff stay with admin / super_admin only.
+        Route::middleware('role:super_admin,admin')->group(function () {
+        Route::get('/ecosystem-hubs', [EcosystemHubController::class, 'overview']);
         // Stores / Vendors
         Route::get('/stores', [StoreManagementController::class, 'index']);
         Route::post('/stores', [StoreManagementController::class, 'store']);
@@ -235,15 +237,18 @@ Route::prefix('v1')->group(function () {
         Route::put('/products/{product}', [ProductManagementController::class, 'update']);
         Route::patch('/products/{product}/toggle-availability', [ProductManagementController::class, 'toggleAvailability']);
         Route::delete('/products/{product}', [ProductManagementController::class, 'destroy']);
+        });
 
-        // Drivers & KYC
+        // Drivers on shift (read + online toggle). Account and KYC changes are admin-only.
         Route::get('/drivers', [DriverManagementController::class, 'index']);
-        Route::post('/drivers', [DriverManagementController::class, 'store']);
         Route::get('/drivers/{driverProfile}', [DriverManagementController::class, 'show']);
-        Route::put('/drivers/{driverProfile}', [DriverManagementController::class, 'update']);
         Route::get('/drivers/{driverProfile}/schedule', [DriverManagementController::class, 'getSchedule']);
-        Route::put('/drivers/{driverProfile}/schedule', [DriverManagementController::class, 'updateSchedule']);
         Route::patch('/drivers/{driverProfile}/toggle', [DriverManagementController::class, 'toggleStatus']);
+
+        Route::middleware('role:super_admin,admin')->group(function () {
+        Route::post('/drivers', [DriverManagementController::class, 'store']);
+        Route::put('/drivers/{driverProfile}', [DriverManagementController::class, 'update']);
+        Route::put('/drivers/{driverProfile}/schedule', [DriverManagementController::class, 'updateSchedule']);
         Route::patch('/drivers/{driverProfile}/toggle-active', [DriverManagementController::class, 'toggleActive']);
         Route::delete('/drivers/{driverProfile}', [DriverManagementController::class, 'destroy']);
         Route::get('/drivers/{driverProfile}/documents', [DriverManagementController::class, 'documents']);
@@ -331,5 +336,6 @@ Route::prefix('v1')->group(function () {
         Route::put('/staff/{adminUser}', [AdminStaffController::class, 'update']);
         Route::patch('/staff/{adminUser}/toggle-active', [AdminStaffController::class, 'toggleActive']);
         Route::delete('/staff/{adminUser}', [AdminStaffController::class, 'destroy']);
+        });
     });
 });

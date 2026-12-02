@@ -41,12 +41,9 @@ return [
   ],
 
   'whatsapp' => [
-      // Never hardcode — set WHATSAPP_PERMANENT_TOKEN in .env only.
-      'permanent_token' => env('WHATSAPP_PERMANENT_TOKEN'),
-      'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID', '1479596715235924'),
-      'otp_template' => env('WHATSAPP_OTP_TEMPLATE', 'rega_login_otp'),
-      'otp_template_language' => env('WHATSAPP_OTP_TEMPLATE_LANGUAGE', 'en'),
-      'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v22.0'),
+      // Access token lives only in .env. Phone number id is not a secret.
+      'token' => env('WHATSAPP_PERMANENT_TOKEN'),
+      'phone_number_id' => '1479596715235924',
   ],
 
   'fcm' => [

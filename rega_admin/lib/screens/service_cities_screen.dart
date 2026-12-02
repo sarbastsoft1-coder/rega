@@ -451,10 +451,8 @@ class _ServiceCitiesScreenState extends State<ServiceCitiesScreen> {
                             border: Border.all(color: RegaColors.gold.withValues(alpha: 0.45)),
                           ),
                           child: Text(
-                            tx(
-                              'لێرە شارەکانی خزمەتگوزاری زیاد بکە یان دەستکاری بکە (وەک کەلار و أربيل). '
-                              'گەڕەکەکان لە تابـی «گەڕەکەکان» بەپێی هەر شارێک زیاد دەکرێن.',
-                            ),
+                            '${tx('لێرە شارەکانی خزمەتگوزاری زیاد بکە یان دەستکاری بکە (وەک کەلار و أربيل). ')}'
+                            '${tx('گەڕەکەکان لە تابـی «گەڕەکەکان» بەپێی هەر شارێک زیاد دەکرێن.')}',
                             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, height: 1.45),
                           ),
                         ),

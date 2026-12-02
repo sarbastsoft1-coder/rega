@@ -449,40 +449,6 @@ class _StoresScreenState extends State<StoresScreen> with _StoresScreenStateAcce
     }
 
     const feePresets = [0, 1000, 1500, 2000, 2500, 3000];
-    final locationPresets = <Map<String, dynamic>>[
-      {'nameKey': 'loc_kalar_bazaar', 'lat': 34.6836, 'lng': 45.3189},
-      {'nameKey': 'loc_shahidan', 'lat': 34.6912, 'lng': 45.3264},
-      {'nameKey': 'loc_mamostayan', 'lat': 34.6750, 'lng': 45.3100},
-      {'nameKey': 'loc_serbexoyi', 'lat': 34.6980, 'lng': 45.3050},
-    ];
-
-    // Same names/images as customer home tiles. Selecting a chip sets cover + category_id.
-    List<Map<String, dynamic>> buildImagePresets(List<Map<String, dynamic>> cats) {
-      if (cats.isEmpty) {
-        return <Map<String, dynamic>>[
-          {'name': _t('cat_restaurant'), 'url': 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=160&q=80', 'category_id': null},
-          {'name': _t('cat_supermarket'), 'url': 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=160&q=80', 'category_id': null},
-          {'name': _t('cat_fast_food'), 'url': 'https://images.unsplash.com/photo-1561758033-d89a9ad46330?w=160&q=80', 'category_id': null},
-          {'name': _t('cat_produce'), 'url': 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=160&q=80', 'category_id': null},
-          {'name': _t('cat_cafe'), 'url': 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=160&q=80', 'category_id': null},
-          {'name': _t('cat_dairy_sweets'), 'url': 'https://images.unsplash.com/photo-1551024601-bec78aea704b?w=160&q=80', 'category_id': null},
-        ];
-      }
-      return cats.map((cat) {
-        final name = _categoryLabel(cat);
-        final img = cat['image_url']?.toString().trim();
-        final id = (cat['id'] as num?)?.toInt();
-        return {
-          'name': name,
-          'url': (img != null && img.isNotEmpty)
-              ? img
-              : 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=160&q=80',
-          'category_id': id,
-        };
-      }).where((p) => (p['name'] as String).isNotEmpty).toList();
-    }
-
-    final imagePresets = buildImagePresets(dialogCategories);
 
     showDialog(
       context: context,
@@ -892,7 +858,7 @@ class _StoresScreenState extends State<StoresScreen> with _StoresScreenStateAcce
                       Divider(height: 1, thickness: 1, color: RC.bg(Color(0xFFF1F5F9))),
                       SizedBox(height: isCompact ? 12 : 16),
 
-                              // Cover image + presets
+                              // Cover image
                               if (isCompact) ...[
                                 Center(
                                   child: ClipRRect(
@@ -919,43 +885,6 @@ class _StoresScreenState extends State<StoresScreen> with _StoresScreenStateAcce
                                 Text(
                                   AppStrings.tr('vendor_cover_image', lang),
                                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: RC.fg(Color(0xFF475569))),
-                                ),
-                                const SizedBox(height: 6),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: imagePresets.map((preset) {
-                                    final presetUrl = preset['url']?.toString() ?? '';
-                                    final presetId = (preset['category_id'] as num?)?.toInt();
-                                    final isSelected = (presetId != null && selectedCategoryId == presetId) ||
-                                        (presetId == null && imageUrl == presetUrl);
-                                    return InkWell(
-                                      onTap: () => setDialogState(() {
-                                        imageUrl = presetUrl;
-                                        if (presetId != null) selectedCategoryId = presetId;
-                                      }),
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                        decoration: BoxDecoration(
-                                          color: isSelected ? RC.bg(Color(0xFFFFF7ED)) : RC.bg(Color(0xFFF8FAFC)),
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(
-                                            color: isSelected ? RC.bg(Color(0xFFEA580C)) : RC.bg(Color(0xFFE2E8F0)),
-                                            width: isSelected ? 1.5 : 1,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          tx(preset['name']?.toString() ?? ''),
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                            color: isSelected ? RC.bg(Color(0xFFEA580C)) : RC.bg(Color(0xFF64748B)),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }).toList(),
                                 ),
                               ] else
                                 Row(
@@ -988,43 +917,6 @@ class _StoresScreenState extends State<StoresScreen> with _StoresScreenStateAcce
                                           Text(
                                             AppStrings.tr('vendor_cover_image', lang),
                                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: RC.fg(Color(0xFF475569))),
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Wrap(
-                                            spacing: 6,
-                                            runSpacing: 6,
-                                            children: imagePresets.map((preset) {
-                                              final presetUrl = preset['url']?.toString() ?? '';
-                                              final presetId = (preset['category_id'] as num?)?.toInt();
-                                              final isSelected = (presetId != null && selectedCategoryId == presetId) ||
-                                                  (presetId == null && imageUrl == presetUrl);
-                                              return InkWell(
-                                                onTap: () => setDialogState(() {
-                                                  imageUrl = presetUrl;
-                                                  if (presetId != null) selectedCategoryId = presetId;
-                                                }),
-                                                borderRadius: BorderRadius.circular(8),
-                                                child: Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                                  decoration: BoxDecoration(
-                                                    color: isSelected ? RC.bg(Color(0xFFFFF7ED)) : RC.bg(Color(0xFFF8FAFC)),
-                                                    borderRadius: BorderRadius.circular(8),
-                                                    border: Border.all(
-                                                      color: isSelected ? RC.bg(Color(0xFFEA580C)) : RC.bg(Color(0xFFE2E8F0)),
-                                                      width: isSelected ? 1.5 : 1,
-                                                    ),
-                                                  ),
-                                                  child: Text(
-                                                    tx(preset['name']?.toString() ?? ''),
-                                                    style: TextStyle(
-                                                      fontSize: 11,
-                                                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                                      color: isSelected ? RC.bg(Color(0xFFEA580C)) : RC.bg(Color(0xFF64748B)),
-                                                    ),
-                                                  ),
-                                                ),
-                                              );
-                                            }).toList(),
                                           ),
                                         ],
                                       ),
@@ -1245,28 +1137,6 @@ class _StoresScreenState extends State<StoresScreen> with _StoresScreenStateAcce
                                 hint: AppStrings.tr('vendor_address_hint', lang),
                                 icon: Icons.place_rounded,
                                 lang: lang,
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: locationPresets.map((p) {
-                                  final locName = AppStrings.tr(p['nameKey'] as String, lang);
-                                  final selected = latCtrl.text.trim() == (p['lat'] as double).toStringAsFixed(6) &&
-                                      lngCtrl.text.trim() == (p['lng'] as double).toStringAsFixed(6);
-                                  return FilterChip(
-                                    selected: selected,
-                                    label: Text(locName, style: const TextStyle(fontSize: 11.5)),
-                                    selectedColor: RC.bg(Color(0xFFFFEDD5)),
-                                    visualDensity: VisualDensity.compact,
-                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                    onSelected: (_) => setDialogState(() {
-                                      addressCtrl.text = locName;
-                                      latCtrl.text = (p['lat'] as double).toStringAsFixed(6);
-                                      lngCtrl.text = (p['lng'] as double).toStringAsFixed(6);
-                                    }),
-                                  );
-                                }).toList(),
                               ),
                               const SizedBox(height: 10),
                               if (stackFields) ...[

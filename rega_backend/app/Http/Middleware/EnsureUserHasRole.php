@@ -30,6 +30,16 @@ class EnsureUserHasRole
             ], 403);
         }
 
+        $guardsAdmin = in_array('super_admin', $roles, true) || in_array('admin', $roles, true);
+        $token = $user->currentAccessToken();
+        if ($guardsAdmin && $token && method_exists($token, 'can') && ! $token->can('*') && ! $token->can('admin')) {
+            return response()->json([
+                'success' => false,
+                'code' => 'two_factor_required',
+                'message' => 'سەرەتا کۆدی دوو هەنگاوەکە پشتڕاست بکەرەوە.',
+            ], 403);
+        }
+
         if (! empty($roles) && ! in_array($user->role, $roles, true)) {
             return response()->json([
                 'success' => false,

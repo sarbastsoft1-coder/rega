@@ -24,6 +24,21 @@ class RegaEcosystemApiTest extends TestCase
         $this->seed(DemoDataSeeder::class);
     }
 
+    private function registerCustomer(string $name, string $phone, string $password = 'secret123'): string
+    {
+        $created = $this->postJson('/api/v1/auth/register', [
+            'name' => $name,
+            'phone' => $phone,
+            'password' => $password,
+        ])->assertCreated()
+            ->assertJsonPath('data.user.role', 'customer');
+
+        $token = $created->json('data.token');
+        $this->assertNotEmpty($token);
+
+        return $token;
+    }
+
     private function asBearer(string $token): self
     {
         $this->app['auth']->forgetGuards();
@@ -131,14 +146,8 @@ class RegaEcosystemApiTest extends TestCase
         $this->assertNotEmpty($dash->json('data.fleet_radar.stores'));
         $this->assertNotEmpty($dash->json('data.fleet_radar.drivers'));
 
-        // Customer cannot access admin routes
-        $custReg = $this->postJson('/api/v1/auth/register', [
-            'name' => 'کڕیاری تاقیکردنەوە',
-            'phone' => '07709998877',
-            'password' => 'secret123',
-        ])->assertCreated();
-
-        $custToken = $custReg->json('data.token');
+        // Customer cannot access admin routes (account is created only after WhatsApp OTP).
+        $custToken = $this->registerCustomer('کڕیاری تاقیکردنەوە', '07709998877');
 
         $this->asBearer($custToken)
             ->getJson('/api/v1/admin/dashboard')
@@ -372,7 +381,12 @@ class RegaEcosystemApiTest extends TestCase
         $product = $store->products->firstOrFail();
 
         // 1. Place a real order first — telemetry register must not invent fake sessions
-        $placed = $this->postJson('/api/v1/public/orders', [
+        $customerToken = $this->postJson('/api/v1/auth/login', [
+            'phone' => '07703331122',
+            'password' => 'password123',
+        ])->assertOk()->json('data.token');
+
+        $placed = $this->withToken($customerToken)->postJson('/api/v1/public/orders', [
             'store_id' => $store->id,
             'customer_name' => 'ئاراس ڕەحمان',
             'customer_phone' => '07703331122',
@@ -472,15 +486,18 @@ class RegaEcosystemApiTest extends TestCase
             'progress_permille' => 680,
         ])->assertOk();
 
-        // 3. Customer app polls and receives GPS without PIN leak
-        $poll = $this->getJson('/api/v1/live-telemetry/' . $orderRef)
+        // 3. Strangers cannot open the live map. The customer who owns the order can.
+        $this->getJson('/api/v1/live-telemetry/' . $orderRef)->assertForbidden();
+
+        $poll = $this->withToken($customerToken)->getJson('/api/v1/live-telemetry/' . $orderRef)
             ->assertOk()
             ->assertJsonPath('data.eta_seconds', 64)
             ->assertJsonPath('data.distance_remaining_meters', 540)
             ->assertJsonPath('data.driver.is_live_captain', true);
 
         $this->assertEqualsWithDelta(34.6875, $poll->json('data.driver.lat'), 0.0001);
-        $this->assertNull($poll->json('data.delivery_pin'));
+        $this->assertSame($deliveryPin, $poll->json('data.delivery_pin'));
+        $this->assertNull($poll->json('data.handover_pin'));
 
         // 4. Unauth / wrong PIN rejected; correct PIN completes delivery
         $this->asGuest()->postJson('/api/v1/live-telemetry/' . $orderRef . '/verify-pin', [
@@ -499,15 +516,21 @@ class RegaEcosystemApiTest extends TestCase
             ->assertJsonPath('data.eta_seconds', 0);
     }
 
-    public function test_public_customer_orders_require_phone_or_token(): void
+    public function test_public_customer_orders_require_customer_token(): void
     {
         $this->getJson('/api/v1/public/customer-orders')
             ->assertUnauthorized();
 
-        $this->getJson('/api/v1/public/customer-orders?phone=077')
-            ->assertStatus(422);
-
         $this->getJson('/api/v1/public/customer-orders?phone=07703331122')
+            ->assertUnauthorized();
+
+        $token = $this->postJson('/api/v1/auth/login', [
+            'phone' => '07703331122',
+            'password' => 'password123',
+        ])->assertOk()->json('data.token');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/public/customer-orders')
             ->assertOk()
             ->assertJsonPath('success', true);
     }
@@ -563,8 +586,13 @@ class RegaEcosystemApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'delivered');
 
-        // 3. Public Customer App (`rega`) places order & syncs customer order history
-        $pubOrder = $this->postJson('/api/v1/public/orders', [
+        // 3. Logged-in customer places an order and can read only their own history
+        $customerToken = $this->postJson('/api/v1/auth/login', [
+            'phone' => '07703331122',
+            'password' => 'password123',
+        ])->assertOk()->json('data.token');
+
+        $pubOrder = $this->withToken($customerToken)->postJson('/api/v1/public/orders', [
             'store_id' => $store->id,
             'store_name' => $store->name_ku,
             'neighborhood_name' => 'گەڕەکی زانکۆ',
@@ -587,7 +615,11 @@ class RegaEcosystemApiTest extends TestCase
         $pubOrderNumber = $pubOrder->json('data.order_number');
         $this->assertNotEmpty($pubOrderNumber);
 
-        $custOrders = $this->getJson('/api/v1/public/customer-orders?phone=07703331122')
+        $this->getJson('/api/v1/public/customer-orders?phone=07703331122')
+            ->assertUnauthorized();
+
+        $custOrders = $this->withToken($customerToken)
+            ->getJson('/api/v1/public/customer-orders')
             ->assertOk()
             ->assertJsonPath('success', true);
 
@@ -702,51 +734,33 @@ class RegaEcosystemApiTest extends TestCase
         ])->assertUnauthorized();
     }
 
-    public function test_customer_whatsapp_otp_login_find_or_create(): void
+    public function test_customer_register_then_password_login(): void
     {
-        if (! config('app.debug')) {
-            $this->markTestSkipped('APP_DEBUG required for WhatsApp OTP debug fallback without Meta token.');
-        }
+        $phone = '07708887766';
 
-        // Existing seeded customer
-        $existingPhone = '07703331122';
-        $req1 = $this->postJson('/api/v1/auth/request-otp', [
-            'phone' => $existingPhone,
-        ])->assertOk()
-            ->assertJsonPath('success', true);
-
-        $otp1 = $req1->json('data.debug_otp');
-        $this->assertNotEmpty($otp1);
-
-        $this->postJson('/api/v1/auth/verify-otp', [
-            'phone' => $existingPhone,
-            'code' => $otp1,
-        ])->assertOk()
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'کڕیاری تاقیکردنەوە',
+            'phone' => $phone,
+            'password' => 'secret123',
+        ])->assertCreated()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.user.phone', $existingPhone)
+            ->assertJsonPath('data.user.phone', $phone)
+            ->assertJsonPath('data.user.name', 'کڕیاری تاقیکردنەوە')
+            ->assertJsonPath('data.user.role', 'customer')
             ->assertJsonStructure(['data' => ['token', 'user']]);
 
-        Cache::flush();
-
-        // New customer auto-created on verify
-        $newPhone = '07709998877';
-        $req2 = $this->postJson('/api/v1/auth/request-otp', [
-            'phone' => $newPhone,
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => $phone,
+            'password' => 'secret123',
+            'role_filter' => 'customer',
         ])->assertOk()
             ->assertJsonPath('success', true);
 
-        $otp2 = $req2->json('data.debug_otp');
-        $this->assertNotEmpty($otp2);
-
-        $this->postJson('/api/v1/auth/verify-otp', [
-            'phone' => $newPhone,
-            'code' => $otp2,
+        $this->postJson('/api/v1/auth/register', [
             'name' => 'کڕیاری تاقیکردنەوە',
-        ])->assertOk()
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('data.user.phone', $newPhone)
-            ->assertJsonPath('data.user.name', 'کڕیاری تاقیکردنەوە')
-            ->assertJsonPath('data.user.role', 'customer');
+            'phone' => $phone,
+            'password' => 'secret123',
+        ])->assertStatus(422);
     }
 
     public function test_vendor_product_lands_on_same_store_for_admin_and_customer(): void

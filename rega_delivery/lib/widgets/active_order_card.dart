@@ -411,7 +411,7 @@ class _ActiveOrderCardState extends State<ActiveOrderCard> {
           color: RC.bg(Color(0xFF00E676)),
           shape: BoxShape.circle,
         ),
-        child: Icon(icon, size: 18, color: RC.fg(Colors.black)),
+        child: Icon(icon, size: 18, color: Colors.black),
       ),
     );
   }

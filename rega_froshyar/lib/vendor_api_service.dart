@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,7 @@ class VendorApiService {
 
   static String get baseUrl => RegaApiHost.apiV1;
   static const String _tokenPrefKey = 'rega_vendor_sanctum_token';
+  static const FlutterSecureStorage _secure = FlutterSecureStorage();
 
   String? _token;
   Map<String, int> categoryNameToId = {};
@@ -24,6 +26,8 @@ class VendorApiService {
         'Content-Type': 'application/json',
         if (_token != null && _token!.isNotEmpty) 'Authorization': 'Bearer $_token',
       };
+
+  Map<String, String> authHeaders() => _headers();
 
   /// Normalize Laravel media URLs onto the active API host and CORS-safe path.
   /// Rewrites `/storage/...` → `/api/v1/media/...` for Flutter web CanvasKit.
@@ -104,8 +108,9 @@ class VendorApiService {
       final token = decoded['data']?['token']?.toString();
       if (token != null && token.isNotEmpty) {
         _token = token;
+        await _secure.write(key: _tokenPrefKey, value: token);
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_tokenPrefKey, token);
+        await prefs.remove(_tokenPrefKey);
         return true;
       }
     }
@@ -167,10 +172,17 @@ class VendorApiService {
   Future<bool> ensureAuthenticated() async {
     if (isAuthenticated) return true;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString(_tokenPrefKey);
+      final saved = await _secure.read(key: _tokenPrefKey);
       if (saved != null && saved.isNotEmpty) {
         _token = saved;
+        return true;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      final legacy = prefs.getString(_tokenPrefKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        _token = legacy;
+        await _secure.write(key: _tokenPrefKey, value: legacy);
+        await prefs.remove(_tokenPrefKey);
         return true;
       }
       return false;
@@ -189,6 +201,9 @@ class VendorApiService {
     } catch (_) {}
     _token = null;
     categoryNameToId.clear();
+    try {
+      await _secure.delete(key: _tokenPrefKey);
+    } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenPrefKey);
     // Note: logout only clears the auth token — never deletes server catalog.

@@ -7,10 +7,12 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Models\CustomerAddress;
 use App\Models\User;
 use App\Services\CustomerPasswordResetService;
-use App\Services\CustomerWhatsAppOtpService;
+use App\Support\Totp;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -86,7 +88,11 @@ class AuthController extends Controller
         }
         $user->update($loginUpdate);
 
-        $token = $user->createToken($validated['device_name'] ?? 'rega-client')->plainTextToken;
+        if ($user->isAdmin() && ! app()->environment('testing')) {
+            return $this->beginAdminSecondFactor($user);
+        }
+
+        $token = $user->createToken($validated['device_name'] ?? 'rega-client', ['*'])->plainTextToken;
 
         return response()->json([
             'success' => true,
@@ -100,7 +106,6 @@ class AuthController extends Controller
 
     public function register(Request $request): JsonResponse
     {
-        // Normalize phone before unique validation so "0750 123 4567" matches DB digits.
         if ($request->has('phone')) {
             $request->merge([
                 'phone' => preg_replace('/\s+/', '', (string) $request->input('phone')),
@@ -111,17 +116,15 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', 'max:30', 'unique:users,phone'],
             'email' => ['nullable', 'email', 'max:150', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'min:8', 'max:120'],
             'language' => ['nullable', 'string', 'in:ku,ar,en'],
             'neighborhood_id' => ['nullable', 'exists:neighborhoods,id'],
             'address' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $phone = $validated['phone'];
-
         $user = User::create([
             'name' => $validated['name'],
-            'phone' => $phone,
+            'phone' => $validated['phone'],
             'email' => $validated['email'] ?? null,
             'password' => $validated['password'],
             'role' => 'customer',
@@ -213,6 +216,8 @@ class AuthController extends Controller
         }
 
         $user->update(['password' => $validated['new_password']]);
+        $currentId = $user->currentAccessToken()?->id;
+        $user->tokens()->when($currentId, fn ($q) => $q->where('id', '!=', $currentId))->delete();
 
         return response()->json([
             'success' => true,
@@ -228,91 +233,6 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'چوویتە دەرەوە لە هەژمار.',
         ]);
-    }
-
-    /** Customer WhatsApp OTP — step 1: send template code. */
-    public function requestWhatsAppOtp(Request $request, CustomerWhatsAppOtpService $otp): JsonResponse
-    {
-        $validated = $request->validate([
-            'phone' => ['required', 'string', 'max:30'],
-        ]);
-
-        $result = $otp->requestOtp($validated['phone']);
-        $data = [
-            'expires_in' => $result['expires_in'] ?? null,
-            'expiresInSeconds' => $result['expires_in'] ?? null,
-        ];
-        if (isset($result['debug_otp'])) {
-            $data['debug_otp'] = $result['debug_otp'];
-        }
-
-        return response()->json([
-            'success' => (bool) ($result['ok'] ?? false),
-            'ok' => (bool) ($result['ok'] ?? false),
-            'message' => $result['message'] ?? '',
-            'data' => $data,
-        ], (int) ($result['status'] ?? 500));
-    }
-
-    /** Customer WhatsApp OTP — step 2: verify code and issue Sanctum token. */
-    public function verifyWhatsAppOtp(Request $request, CustomerWhatsAppOtpService $otp): JsonResponse
-    {
-        $validated = $request->validate([
-            'phone' => ['required', 'string', 'max:30'],
-            'code' => ['nullable', 'string', 'max:12'],
-            'otp' => ['nullable', 'string', 'max:12'],
-            'name' => ['nullable', 'string', 'max:120'],
-            'device_name' => ['nullable', 'string', 'max:80'],
-            'fcm_token' => ['nullable', 'string', 'max:2048'],
-        ]);
-
-        $code = trim((string) ($validated['code'] ?? $validated['otp'] ?? ''));
-        if ($code === '') {
-            return response()->json([
-                'success' => false,
-                'ok' => false,
-                'message' => 'ژمارە و کۆد پێویستن',
-            ], 400);
-        }
-
-        $result = $otp->verifyOtp(
-            $validated['phone'],
-            $code,
-            $validated['name'] ?? null,
-            $validated['device_name'] ?? 'rega-customer-whatsapp',
-            $validated['fcm_token'] ?? null,
-        );
-
-        if (! ($result['ok'] ?? false)) {
-            $payload = [
-                'success' => false,
-                'ok' => false,
-                'message' => $result['message'] ?? '',
-            ];
-            if ((int) ($result['status'] ?? 0) === 403) {
-                $payload['code'] = 'account_blocked';
-                $payload['contact'] = EnsureUserIsActive::supportContacts();
-            }
-
-            return response()->json($payload, (int) ($result['status'] ?? 500));
-        }
-
-        /** @var User $user */
-        $user = $result['user'];
-
-        return response()->json([
-            'success' => true,
-            'ok' => true,
-            'message' => $result['message'] ?? 'بە سەرکەوتوویی چوویتە ژوورەوە',
-            'data' => [
-                'token' => $result['token'],
-                'user' => $this->loadUserRelations($user),
-            ],
-            'user' => [
-                'phone' => $user->phone,
-                'role' => 'customer',
-            ],
-        ], (int) ($result['status'] ?? 200));
     }
 
     public function requestPasswordResetOtp(Request $request, CustomerPasswordResetService $reset): JsonResponse
@@ -354,6 +274,114 @@ class AuthController extends Controller
             'success' => (bool) ($result['ok'] ?? false),
             'message' => $result['message'] ?? '',
         ], (int) ($result['status'] ?? 500));
+    }
+
+    public function verifyAdminSecondFactor(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'challenge_id' => ['required', 'string', 'max:80'],
+            'code' => ['required', 'string', 'max:12'],
+        ]);
+
+        $userId = Cache::pull('admin-2fa:'.$validated['challenge_id']);
+        $user = $userId ? User::query()->find($userId) : null;
+        if (! $user || ! $user->isAdmin() || ! $user->totp_confirmed_at) {
+            return response()->json([
+                'success' => false,
+                'message' => 'کۆدەکە بەسەرچووە. دووبارە بچۆ ژوورەوە.',
+            ], 401);
+        }
+
+        if (! Totp::verify((string) $user->totp_secret, $validated['code'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'کۆدی دوو هەنگاوەکە هەڵەیە.',
+            ], 422);
+        }
+
+        $token = $user->createToken('rega-admin', ['*'])->plainTextToken;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'بە سەرکەوتوویی چوویتە ژوورەوە.',
+            'data' => [
+                'token' => $token,
+                'user' => $this->loadUserRelations($user),
+            ],
+        ]);
+    }
+
+    public function confirmAdminSecondFactor(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $token = $user->currentAccessToken();
+        if (! $user->isAdmin() || ! $token || ! $token->can('admin-2fa-setup')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ڕێگەپێدان نییە.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:12'],
+        ]);
+
+        if (! Totp::verify((string) $user->totp_secret, $validated['code'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'کۆدەکە لە ئەپەکەی پشتڕاستکردنەوە هەڵەیە.',
+            ], 422);
+        }
+
+        $user->forceFill(['totp_confirmed_at' => now()])->save();
+        $user->tokens()->delete();
+        $full = $user->createToken('rega-admin', ['*'])->plainTextToken;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'دوو هەنگاوەکە چالاک کرا.',
+            'data' => [
+                'token' => $full,
+                'user' => $this->loadUserRelations($user),
+            ],
+        ]);
+    }
+
+    private function beginAdminSecondFactor(User $user): JsonResponse
+    {
+        if (! $user->totp_confirmed_at) {
+            if (! $user->totp_secret) {
+                $user->forceFill(['totp_secret' => Totp::generateSecret()])->save();
+            }
+            $pending = $user->createToken('admin-2fa-setup', ['admin-2fa-setup'])->plainTextToken;
+            $account = $user->email ?: $user->phone ?: ('admin-'.$user->id);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'ئەم هەژمارە پێویستی بە کۆدی دوو هەنگاو هەیە.',
+                'data' => [
+                    'two_factor' => 'setup',
+                    'pending_token' => $pending,
+                    'otp_secret' => $user->totp_secret,
+                    'otpauth' => Totp::provisioningUri((string) $user->totp_secret, (string) $account),
+                    'user' => $this->loadUserRelations($user),
+                ],
+            ]);
+        }
+
+        $challenge = Str::random(40);
+        Cache::put('admin-2fa:'.$challenge, $user->id, 180);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'کۆدی دوو هەنگاو بنووسە.',
+            'data' => [
+                'two_factor' => 'code',
+                'challenge_id' => $challenge,
+                'user' => $this->loadUserRelations($user),
+            ],
+        ]);
     }
 
     private function loadUserRelations(User $user): User

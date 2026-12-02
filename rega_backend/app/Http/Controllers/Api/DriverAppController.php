@@ -292,12 +292,19 @@ class DriverAppController extends Controller
                 $q->where('status', 'ready')->orWhere('vendor_status', 'ready');
             })
             ->whereNotIn('status', ['delivered', 'cancelled', 'rejected', 'pending'])
-            ->with(['items', 'store:id,name_ku,phone,address_ku,lat,lng,logo_url', 'customer:id,name,phone'])
+            ->with(['items', 'store:id,name_ku,lat,lng,logo_url', 'neighborhood:id,name_ku,name_en'])
             ->latest('ready_at')
             ->latest('id')
             ->limit(50)
             ->get()
-            ->makeHidden(['delivery_pin', 'handover_pin']);
+            ->makeHidden(['delivery_pin', 'handover_pin', 'customer_phone', 'delivery_address', 'delivery_lat', 'delivery_lng', 'customer_name'])
+            ->map(function (Order $order) {
+                $row = $order->toArray();
+                unset($row['customer']);
+                $row['delivery_area'] = $order->neighborhood?->name_ku;
+
+                return $row;
+            });
 
         return response()->json([
             'success' => true,

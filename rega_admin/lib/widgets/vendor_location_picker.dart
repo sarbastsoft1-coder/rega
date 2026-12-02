@@ -340,7 +340,7 @@ class _VendorLocationPickerSheetState
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: RC.bg(gold),
-                            foregroundColor: RC.fg(Colors.black),
+                            foregroundColor: Colors.black,
                             elevation: 4,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),

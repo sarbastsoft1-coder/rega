@@ -26,7 +26,10 @@ final class PublicMedia
         foreach (['/api/v1/media/', '/storage/'] as $marker) {
             $pos = strpos($fileUrl, $marker);
             if ($pos !== false) {
-                return ltrim(rawurldecode(substr($fileUrl, $pos + strlen($marker))), '/');
+                $relative = ltrim(rawurldecode(substr($fileUrl, $pos + strlen($marker))), '/');
+                $cut = strcspn($relative, '?#');
+
+                return substr($relative, 0, $cut);
             }
         }
 

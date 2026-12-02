@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 
 class RegaApiHost {
   static const int apiPort = 8001;
+
+  /// Hostinger VPS. Real phones cannot reach 127.0.0.1.
+  static const String productionOrigin = 'https://api.72.60.38.165.sslip.io';
+
   static const String _fromDefine = String.fromEnvironment('REGA_API_HOST', defaultValue: '');
 
   static String get origin {
@@ -23,7 +27,7 @@ class RegaApiHost {
       final scheme = Uri.base.scheme == 'https' ? 'https' : 'http';
       return '$scheme://127.0.0.1:$apiPort';
     }
-    return 'http://127.0.0.1:$apiPort';
+    return productionOrigin;
   }
 
   static String get apiV1 => '$origin/api/v1';

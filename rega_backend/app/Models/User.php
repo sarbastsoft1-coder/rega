@@ -28,11 +28,14 @@ class User extends Authenticatable
         'is_active',
         'fcm_token',
         'last_login_at',
+        'totp_secret',
+        'totp_confirmed_at',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'totp_secret',
     ];
 
     protected function casts(): array
@@ -40,6 +43,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'totp_confirmed_at' => 'datetime',
+            'totp_secret' => 'encrypted',
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];

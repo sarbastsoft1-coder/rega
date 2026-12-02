@@ -3,8 +3,9 @@ import 'package:flutter_map/flutter_map.dart';
 
 /// Map tiles for flutter_map.
 ///
-/// Uses free Carto/ESRI rasters by default so maps stay visible even when a
-/// Mapbox token is missing/expired. Optionally pass a working token:
+/// Uses free ESRI rasters by default so maps stay visible even when a
+/// Mapbox token is missing/expired. Carto basemaps now require an API key.
+/// Optionally pass a working token:
 /// `--dart-define=MAPBOX_TOKEN=pk....`
 ///
 /// Notes:
@@ -32,11 +33,11 @@ class MapboxTiles {
 
   static bool get hasToken => accessToken.trim().isNotEmpty;
 
-  /// Carto Voyager — free, CORS-friendly streets basemap for Flutter web.
+  /// ESRI streets — free, CORS open, no API key. Tile order is z/y/x.
   static const String _cartoStreets =
-      'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
   static const String _cartoDark =
-      'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png';
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
   /// ESRI World Imagery — free satellite fallback.
   static const String _esriSatellite =
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
