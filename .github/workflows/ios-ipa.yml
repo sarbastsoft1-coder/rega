@@ -127,11 +127,39 @@ jobs:
           MAPBOX_TOKEN: ${{ inputs.mapbox_token || '' }}
         run: |
           set -euo pipefail
+          set -o pipefail
           flutter build ios --release --no-codesign \
             --build-name="1.0.${GITHUB_RUN_NUMBER}" \
             --build-number="${GITHUB_RUN_NUMBER}" \
             --dart-define=REGA_API_HOST="$API_HOST" \
-            --dart-define=MAPBOX_TOKEN="$MAPBOX_TOKEN"
+            --dart-define=MAPBOX_TOKEN="$MAPBOX_TOKEN" 2>&1 \
+            | tee "$RUNNER_TEMP/build.log"
+
+      # Logs require a signed-in account, but artifact NAMES are public. Encode
+      # the first compiler error in the artifact name so failures are diagnosable.
+      - name: Capture build error summary
+        if: failure()
+        run: |
+          set -uo pipefail
+          LOG="$RUNNER_TEMP/build.log"
+          MSG=$(grep -m1 -E "error:|fatal error:|Error:" "$LOG" 2>/dev/null | head -1 || true)
+          if [ -z "$MSG" ] && [ -f "$LOG" ]; then
+            MSG=$(tail -n 3 "$LOG" | tr '\n' ' ' || true)
+          fi
+          [ -z "$MSG" ] && MSG="build-failed-before-log"
+          SLUG=$(printf '%s' "$MSG" | tr -cs 'A-Za-z0-9._-' '-' | cut -c1-100)
+          echo "DIAG=$SLUG" >> "$GITHUB_ENV"
+          printf '%s\n' "$MSG" > diag.txt
+          echo "captured: $MSG"
+
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DIAG-${{ env.DIAG }}
+          path: diag.txt
+          if-no-files-found: ignore
+          retention-days: 5
 
       - name: Package installable .ipa
         working-directory: ${{ steps.app.outputs.dir }}
