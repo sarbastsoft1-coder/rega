@@ -32,6 +32,12 @@ PC in the next step.
 
 > A push that touches `.github/workflows/ios-ipa.yml` also starts an `all` build.
 
+**Last verified run:** <https://github.com/sarbastsoft1-coder/rega/actions/runs/46854555730>
+produced all three IPAs at version `1.0.7` (`iq.rega.customer`, `iq.rega.vendor`,
+`iq.rega.delivery`, min iOS 15, unsigned), each containing
+`Payload/Runner.app`. The same files were also downloaded to
+`C:\temp\ipa\` on this PC.
+
 ---
 
 ## 2) Install on the iPhone with Sideloadly (free Apple ID)
