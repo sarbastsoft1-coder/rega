@@ -157,6 +157,13 @@ jobs:
           printf '%s\n' "$MSG" > diag.txt
           echo "captured: $MSG"
 
+          # Annotations are readable from the public check-runs API, unlike the
+          # job log. Publish the tail of the build log there for offline triage.
+          RAW=$(sed -e 's/\x1b\[[0-9;]*m//g' "$LOG" 2>/dev/null | tail -n 80 | tr -d '\r' | tail -c 6000 || true)
+          [ -z "$RAW" ] && RAW="no build log available"
+          ENC=$(printf '%s\n' "$RAW" | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=ios-build-log::${ENC}"
+
       - name: Upload build diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
