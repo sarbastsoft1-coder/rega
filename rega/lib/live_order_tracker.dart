@@ -13,6 +13,7 @@ import 'map/mapbox_directions.dart';
 import 'map/mapbox_tiles.dart';
 import 'map/rega_map_styles.dart';
 import 'services/rega_gps.dart';
+import 'customer_api_service.dart';
 import 'rega_mobile.dart';
 
 import 'rega_i18n.dart';
@@ -83,6 +84,9 @@ class KalarInteractivePickerMap extends StatefulWidget {
   final bool autoLocateOnStart;
   /// When true, require a precise fix (no stale last-known / city-level IP pin).
   final bool forcePreciseGps;
+  /// GPS read started inside the tap, before this sheet opened.
+  /// The browser only returns the real device location for that gesture.
+  final Future<Position?>? initialGpsFix;
   /// Parent sheet can call [locateMe] / [setStyle].
   final KalarPickerController? controller;
   /// Default Mapbox Standard (live 2026 cartography).
@@ -103,6 +107,7 @@ class KalarInteractivePickerMap extends StatefulWidget {
     this.allowIraqWide = true,
     this.autoLocateOnStart = false,
     this.forcePreciseGps = false,
+    this.initialGpsFix,
     this.controller,
     this.initialStyle = RegaMapStyles.defaultPicker,
     this.showTopChrome = false,
@@ -122,6 +127,7 @@ class _KalarInteractivePickerMapState extends State<KalarInteractivePickerMap> {
   bool _ready = false;
   bool _locating = false;
   bool _didAutoLocate = false;
+  Future<Position?>? _startupGpsFix;
   bool _applyingCamera = false;
   bool _panPickMode = true;
   /// Once the user pans, late GPS must not overwrite their chosen pin.
@@ -142,6 +148,7 @@ class _KalarInteractivePickerMapState extends State<KalarInteractivePickerMap> {
     _styleId = widget.initialStyle == RegaMapStyleId.satellite
         ? RegaMapStyleId.satellite
         : RegaMapStyleId.map;
+    _startupGpsFix = widget.initialGpsFix;
     widget.controller?.locateMe = ({bool silent = false}) => _goToCurrentGps(silent: silent);
     widget.controller?.setStyle = _applyStyle;
     if (widget.autoLocateOnStart) {
@@ -248,9 +255,11 @@ class _KalarInteractivePickerMapState extends State<KalarInteractivePickerMap> {
       _ready = true;
     }
     if (!_panPickMode || _applyingCamera || _locating) return;
-    if (event is MapEventMove || event is MapEventMoveEnd) {
-      _emitCenterPin(event.camera.center, fromGesture: true);
-    }
+    if (event is! MapEventMove && event is! MapEventMoveEnd) return;
+    // Camera jumps from GPS use MapEventSource.mapController. Treating those
+    // as a finger drag cancelled the real fix and left the city-center pin.
+    if (!_isUserMapGesture(event.source)) return;
+    _emitCenterPin(event.camera.center, fromGesture: true);
   }
 
   Future<void> _applyStyle(RegaMapStyleId id) async {
@@ -272,59 +281,82 @@ class _KalarInteractivePickerMapState extends State<KalarInteractivePickerMap> {
     );
   }
 
+  bool _isUserMapGesture(MapEventSource source) {
+    switch (source) {
+      case MapEventSource.dragStart:
+      case MapEventSource.onDrag:
+      case MapEventSource.dragEnd:
+      case MapEventSource.scrollWheel:
+      case MapEventSource.multiFingerGestureStart:
+      case MapEventSource.onMultiFinger:
+      case MapEventSource.multiFingerEnd:
+      case MapEventSource.flingAnimationController:
+      case MapEventSource.doubleTap:
+      case MapEventSource.doubleTapHold:
+      case MapEventSource.doubleTapZoomAnimationController:
+      case MapEventSource.keyboard:
+      case MapEventSource.cursorKeyboardRotation:
+        return true;
+      default:
+        return false;
+    }
+  }
+
   Future<void> _goToCurrentGps({bool silent = false}) async {
     if (_locating) return;
     final gen = ++_gpsGeneration;
     // Explicit «شوێنەکەم» / auto-GPS resets the user-moved guard.
     _userMovedPin = false;
+    // A fix started inside the tap must be used as-is. Starting another
+    // one here is too late for the browser gesture.
+    final startup = _startupGpsFix;
+    _startupGpsFix = null;
+    final wantPrecise = widget.forcePreciseGps || kIsWeb;
+    final posFuture = startup ??
+        regaResolveCurrentPosition(
+          precise: wantPrecise,
+          allowLastKnown: !kIsWeb,
+          refineFor: const Duration(seconds: 6),
+          timeLimit: const Duration(seconds: 14),
+        );
     setState(() => _locating = true);
     try {
-      final enabled = await Geolocator.isLocationServiceEnabled();
-      if (!enabled) {
-        if (!silent) {
-          _toast('تکایە GPS / Location مۆبایلەکەت هەڵبکە');
-          if (!kIsWeb) {
+      // On web the high-accuracy read above IS the permission prompt.
+      // A second requestPermission() starts a low-accuracy read and the
+      // browser answers with the IP location instead of the phone GPS.
+      if (!kIsWeb) {
+        final enabled = await Geolocator.isLocationServiceEnabled();
+        if (!enabled) {
+          if (!silent) {
+            _toast('تکایە GPS / Location مۆبایلەکەت هەڵبکە');
             try {
               await Geolocator.openLocationSettings();
             } catch (_) {}
           }
+          return;
         }
-        return;
-      }
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
-      }
-      if (perm == LocationPermission.denied) {
-        if (!silent) {
-          _toast(
-            kIsWeb
-                ? 'ڕێگە بدە بە Location (Precise) لە وێبگەڕەکەت'
-                : 'ڕێگەپێدانی لۆکەیشن پێویستە بۆ دیاریکردنی شوێنەکەت',
-          );
+        var perm = await Geolocator.checkPermission();
+        if (perm == LocationPermission.denied) {
+          perm = await Geolocator.requestPermission();
         }
-        return;
-      }
-      if (perm == LocationPermission.deniedForever) {
-        if (!silent) {
-          _toast('لە ڕێکخستنی مۆبایل ڕێگەپێدانی لۆکەیشن چالاک بکە');
-          if (!kIsWeb) {
+        if (perm == LocationPermission.denied) {
+          if (!silent) {
+            _toast('ڕێگەپێدانی لۆکەیشن پێویستە بۆ دیاریکردنی شوێنەکەت');
+          }
+          return;
+        }
+        if (perm == LocationPermission.deniedForever) {
+          if (!silent) {
+            _toast('لە ڕێکخستنی مۆبایل ڕێگەپێدانی لۆکەیشن چالاک بکە');
             try {
               await Geolocator.openAppSettings();
             } catch (_) {}
           }
+          return;
         }
-        return;
       }
 
-      // Fast first fix so the map jumps immediately (long precise refine was
-      // leaving the button stuck on loading for 20s+).
-      var pos = await regaResolveCurrentPosition(
-        precise: false,
-        allowLastKnown: true,
-        refineFor: const Duration(seconds: 2),
-        timeLimit: const Duration(seconds: 10),
-      );
+      var pos = await posFuture;
       if (!mounted || gen != _gpsGeneration) return;
       if (pos == null) {
         if (!silent) {
@@ -838,7 +870,7 @@ class _CustomerLiveOrderTrackerScreenState extends State<CustomerLiveOrderTracke
       final check = await http
           .get(
             Uri.parse('${widget.apiBaseUrl}/live-telemetry/$cleanRef'),
-            headers: const {'Accept': 'application/json'},
+            headers: CustomerApiService.instance.authHeaders(),
           )
           .timeout(const Duration(milliseconds: 1200));
 
@@ -896,7 +928,7 @@ class _CustomerLiveOrderTrackerScreenState extends State<CustomerLiveOrderTracke
       final res = await http
           .get(
             Uri.parse('${widget.apiBaseUrl}/live-telemetry/$cleanRef'),
-            headers: const {'Accept': 'application/json'},
+            headers: CustomerApiService.instance.authHeaders(),
           )
           .timeout(const Duration(milliseconds: 850));
 
@@ -1895,7 +1927,7 @@ class _CustomerLiveOrderTrackerScreenState extends State<CustomerLiveOrderTracke
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: RC.bg(Color(0xFFFAC800)),
-              foregroundColor: RC.fg(Colors.black),
+              foregroundColor: Colors.black,
               padding: const EdgeInsets.symmetric(vertical: 13),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             ),

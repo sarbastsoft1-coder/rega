@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// First-launch splash/onboarding gate for the customer app.
 class OnboardingNotifier extends ChangeNotifier {
-  static const prefsKey = 'rega_onboarding_done';
+  static const prefsKey = 'rega_onboarding_v2';
 
   bool _ready = false;
   bool _done = false;

@@ -77,10 +77,10 @@ class RC {
       Color target;
       if (l >= 0.995) {
         target = darkCard; // white cards / sheets
-      } else if (l >= 0.95) {
-        target = darkPage; // page backgrounds (F8FAFC, F1F5F9, F4F5F7 …)
-      } else if (l >= 0.86) {
-        target = darkRaised; // grey.shade100–200, chips, inputs
+      } else if (l >= 0.972) {
+        target = darkPage; // page backgrounds (F8FAFC …)
+      } else if (l >= 0.88) {
+        target = darkRaised; // chips, inputs, F1F5F9, grey.shade100–200
       } else {
         target = darkBorder; // borders / dividers (E2E8F0, CBD5E1, grey)
       }

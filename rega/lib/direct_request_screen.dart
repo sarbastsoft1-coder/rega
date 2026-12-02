@@ -311,7 +311,7 @@ class _DirectRequestScreenState extends State<DirectRequestScreen> {
                   onPressed: _submitting ? null : () => Navigator.of(context).pop(),
                   icon: Icon(
                     Icons.arrow_forward_rounded,
-                    color: RC.fg(Colors.black),
+                    color: Colors.black,
                     size: 26,
                   ),
                 ),
@@ -322,7 +322,7 @@ class _DirectRequestScreenState extends State<DirectRequestScreen> {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
-                      color: RC.fg(Colors.black),
+                      color: Colors.black,
                     ),
                   ),
                 ),
@@ -520,7 +520,7 @@ class _DirectRequestScreenState extends State<DirectRequestScreen> {
                     onPressed: _submitting ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: RC.bg(const Color(0xFFFAC800)),
-                      foregroundColor: RC.fg(Colors.black),
+                      foregroundColor: Colors.black,
                       disabledBackgroundColor: RC.bg(const Color(0xFFFDE68A)),
                       elevation: 0,
                       shape: RoundedRectangleBorder(
@@ -533,7 +533,7 @@ class _DirectRequestScreenState extends State<DirectRequestScreen> {
                             height: 22,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.4,
-                              color: RC.fg(Colors.black),
+                              color: Colors.black,
                             ),
                           )
                         : Text(

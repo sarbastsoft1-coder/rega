@@ -7,8 +7,11 @@ import 'package:flutter/material.dart';
 class RegaApiHost {
   static const int apiPort = 8001;
 
-  /// Build APKs with:
-  /// `flutter build apk --dart-define=REGA_API_HOST=http://192.168.x.x:8001`
+  /// Hostinger VPS. Real phones cannot reach 127.0.0.1.
+  static const String productionOrigin = 'https://api.72.60.38.165.sslip.io';
+
+  /// Optional override:
+  /// `flutter build apk --dart-define=REGA_API_HOST=https://api.72.60.38.165.sslip.io`
   static const String _fromDefine = String.fromEnvironment('REGA_API_HOST', defaultValue: '');
 
   /// Backend origin that works on the same Wi‑Fi as your PC.
@@ -33,7 +36,7 @@ class RegaApiHost {
       final scheme = Uri.base.scheme == 'https' ? 'https' : 'http';
       return '$scheme://127.0.0.1:$apiPort';
     }
-    return 'http://127.0.0.1:$apiPort';
+    return productionOrigin;
   }
 
   static String get apiV1 => '$origin/api/v1';

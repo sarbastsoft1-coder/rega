@@ -27,9 +27,10 @@ class _SplashOnboardingFlowState extends State<SplashOnboardingFlow>
 
   int _step = 0; // 0 splash, 1 language, 2 location
   bool _busy = false;
+  bool _leavingSplash = false;
+  Timer? _splashTimer;
   late final AnimationController _splashFade;
   late final AnimationController _stepFade;
-  Timer? _splashTimer;
 
   @override
   void initState() {
@@ -43,9 +44,7 @@ class _SplashOnboardingFlowState extends State<SplashOnboardingFlow>
       duration: const Duration(milliseconds: 380),
       value: 1,
     );
-    _splashTimer = Timer(const Duration(milliseconds: 1800), () {
-      if (mounted && _step == 0) _goTo(1);
-    });
+    _splashTimer = Timer(const Duration(milliseconds: 1600), _leaveSplash);
   }
 
   @override
@@ -54,6 +53,13 @@ class _SplashOnboardingFlowState extends State<SplashOnboardingFlow>
     _splashFade.dispose();
     _stepFade.dispose();
     super.dispose();
+  }
+
+  Future<void> _leaveSplash() async {
+    if (!mounted || _leavingSplash || _step != 0) return;
+    _leavingSplash = true;
+    _splashTimer?.cancel();
+    await _goTo(1);
   }
 
   Future<void> _goTo(int step) async {
@@ -134,7 +140,8 @@ class _SplashOnboardingFlowState extends State<SplashOnboardingFlow>
 
   Widget _buildSplash() {
     return GestureDetector(
-      onTap: () => _goTo(1),
+      onTap: _leaveSplash,
+      behavior: HitTestBehavior.opaque,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -146,22 +153,17 @@ class _SplashOnboardingFlowState extends State<SplashOnboardingFlow>
           FadeTransition(
             opacity: _splashFade,
             child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    height: 110,
-                    child: Image.asset(
-                      widget.logoAssetPath,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => Icon(
-                        Icons.storefront_rounded,
-                        size: 88,
-                        color: RC.fg(Colors.white),
-                      ),
-                    ),
+              child: SizedBox(
+                height: 110,
+                child: Image.asset(
+                  widget.logoAssetPath,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => Icon(
+                    Icons.storefront_rounded,
+                    size: 88,
+                    color: RC.fg(Colors.white),
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -349,7 +351,7 @@ class _LangChip extends StatelessWidget {
               Icon(
                 Icons.language_rounded,
                 size: 18,
-                color: selected ? RC.fg(Colors.black) : RC.fg(const Color(0xFF64748B)),
+                color: selected ? Colors.black : RC.fg(const Color(0xFF64748B)),
               ),
               const SizedBox(width: 8),
               Text(
@@ -357,7 +359,7 @@ class _LangChip extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 14,
-                  color: selected ? RC.fg(Colors.black) : RC.fg(const Color(0xFF334155)),
+                  color: selected ? Colors.black : RC.fg(const Color(0xFF334155)),
                 ),
               ),
             ],
@@ -443,7 +445,7 @@ class _PrimaryButton extends StatelessWidget {
         onPressed: busy ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: RC.bg(_brand),
-          foregroundColor: RC.fg(Colors.black),
+          foregroundColor: Colors.black,
           disabledBackgroundColor: RC.bg(_brand).withValues(alpha: 0.7),
           elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -454,7 +456,7 @@ class _PrimaryButton extends StatelessWidget {
                 height: 22,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.4,
-                  color: RC.fg(Colors.black),
+                  color: Colors.black,
                 ),
               )
             : Text(

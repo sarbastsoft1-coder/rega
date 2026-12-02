@@ -65,40 +65,44 @@ Future<Position?> regaResolveCurrentPosition({
   bool precise = false,
   bool allowLastKnown = false,
 }) async {
-  if (!await regaEnsureLocationPermission(requestIfNeeded: requestPermission)) {
-    return null;
-  }
-
   final effectiveRefine = precise
       ? (refineFor < const Duration(seconds: 8)
           ? const Duration(seconds: 8)
           : refineFor)
       : refineFor;
-  final effectiveLimit = precise && timeLimit < const Duration(seconds: 22)
-      ? const Duration(seconds: 22)
+  final effectiveLimit = precise && timeLimit < const Duration(seconds: 14)
+      ? const Duration(seconds: 14)
       : timeLimit;
 
-  Position? best;
+  // Call getCurrentPosition before any await. On web the permission prompt
+  // is tied to the tap; an await before this makes Chrome skip GPS and
+  // return an IP / city-center fix that is not the user's real place.
+  final started = Geolocator.getCurrentPosition(
+    locationSettings: regaFreshLocationSettings(
+      accuracy: LocationAccuracy.bestForNavigation,
+      timeLimit: effectiveLimit,
+    ),
+  );
 
+  Position? best;
   try {
-    best = await Geolocator.getCurrentPosition(
-      locationSettings: regaFreshLocationSettings(
-        accuracy: LocationAccuracy.bestForNavigation,
-        timeLimit: effectiveLimit,
-      ),
-    );
+    best = await started.timeout(effectiveLimit);
   } catch (_) {
     try {
       best = await Geolocator.getCurrentPosition(
         locationSettings: regaFreshLocationSettings(
           accuracy: LocationAccuracy.best,
-          timeLimit: const Duration(seconds: 12),
+          timeLimit: const Duration(seconds: 10),
         ),
-      );
+      ).timeout(const Duration(seconds: 10));
     } catch (_) {}
   }
 
-  if (effectiveRefine > Duration.zero) {
+  if (best == null && !requestPermission) return null;
+
+  final alreadyTight =
+      best != null && best.accuracy.isFinite && best.accuracy <= 50;
+  if (!alreadyTight && effectiveRefine > Duration.zero) {
     try {
       final settings = regaFreshLocationSettings(
         accuracy: LocationAccuracy.bestForNavigation,
