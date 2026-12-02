@@ -32,11 +32,26 @@ PC in the next step.
 
 > A push that touches `.github/workflows/ios-ipa.yml` also starts an `all` build.
 
-**Last verified run:** <https://github.com/sarbastsoft1-coder/rega/actions/runs/46854555730>
-produced all three IPAs at version `1.0.7` (`iq.rega.customer`, `iq.rega.vendor`,
-`iq.rega.delivery`, min iOS 15, unsigned), each containing
-`Payload/Runner.app`. The same files were also downloaded to
-`C:\temp\ipa\` on this PC.
+**Last verified run:** <https://github.com/sarbastsoft1-coder/rega/actions/runs/46872735998>
+produced all three IPAs at version `1.0.8`, each containing `Payload/Runner.app`
+and carrying no read-only entries.
+
+### Permissions inside the IPA
+
+Xcode copies `ScreenPreventerKit.framework/ScreenPreventerKit` with mode `0555`.
+Signing tools rewrite each Mach-O in place, so that read-only executable fails
+with `Permission denied (os error 13)` while re-signing. The packaging step now
+normalizes the tree before zipping:
+
+```bash
+chmod -R u+rwX dist/Payload
+find dist/Payload -type d -exec chmod 755 {} +
+find dist/Payload -type f -path "*.framework/*" -perm -0100 -exec chmod 755 {} +
+```
+
+After the archive is written, the job lists every entry's ZIP mode and **fails**
+if any entry lacks the owner-write bit, so a regression can never reach you.
+Framework binaries end up `0755`, data files `0644`, directories `0755`.
 
 ---
 
