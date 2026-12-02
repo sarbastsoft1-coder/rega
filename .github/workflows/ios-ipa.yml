@@ -217,7 +217,23 @@ jobs:
           rm -rf dist
           mkdir -p dist/Payload
           cp -R "$APP_PATH" dist/Payload/
+
+          # Signing tools (Sideloadly/iLoader) must be able to rewrite every file.
+          # Xcode copies some framework binaries read-only (0555), which fails
+          # re-signing with "Permission denied (os error 13)". Make everything
+          # owner-writable and give framework binaries the standard 0755 mode.
+          chmod -R u+rwX dist/Payload
+          find dist/Payload -type d -exec chmod 755 {} +
+          find dist/Payload -type f -path "*.framework/*" -perm -0100 -exec chmod 755 {} +
+          echo "--- framework binary modes ---"
+          find dist/Payload -type f -path "*.framework/*" -perm -0100 | sort | while read -r f; do
+            printf '  %s  %s\n' "$(stat -f '%Lp' "$f")" "$f"
+          done
+
           ( cd dist && ditto -c -k --sequesterRsrc --keepParent Payload "${IPA_NAME}.ipa" )
+
+          # Hard gate: no entry may be read-only inside the shipped archive.
+          python3 -c 'import os,sys,zipfile; p=os.path.join("dist", os.environ["IPA_NAME"]+".ipa"); z=zipfile.ZipFile(p); infos=z.infolist(); m=[((i.external_attr>>16)&0o7777, i.filename) for i in infos]; bad=[(oct(a),b) for a,b in m if a and not a & 0o200]; print("ipa entries:", len(infos), "read-only:", len(bad)); [print("  ", a, b) for a,b in bad[:10]]; sys.exit(1 if bad else 0)'
 
           echo "--- ipa contents (first entries) ---"
           unzip -l "dist/${IPA_NAME}.ipa" | head -8
